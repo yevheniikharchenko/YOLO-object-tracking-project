@@ -1,8 +1,14 @@
+import pandas as pd
 import cv2
 import re
 import tkinter as tk
 from color_generator import ColorPairGenerator
 from ultralytics import YOLO
+
+class FramePosition:
+    def __init__(self, frame_id : int, x1 : int, y1 : int, x2 : int, y2 : int):
+        self.frame_id = frame_id
+        self.rectangle = (x1, y1, x2, y2)
 
 class Object:
     def __init__(self, obj_id: int, class_id: int, color_pair: tuple = None):
@@ -15,8 +21,29 @@ class Object:
         self.bg_color = color_pair[0]
         self.text_color = color_pair[1]
 
+        self.positions = []
+
     def generate_colors(self):
         self.bg_color, self.text_color = ColorPairGenerator.get_readable_pair()
+
+    def append_position(self, frame_id : int, x1 : int, y1 : int, x2 : int, y2 : int):
+        self.positions.append(FramePosition(frame_id, x1, y1, x2, y2))
+
+def write_objects_to_excel(filepath : str, objects : list, model : YOLO):
+    with pd.ExcelWriter(filepath, mode='w', engine='openpyxl') as writer:
+        name_header = ["ID", "Class"]
+        frame_header = ["Frame_ID", "X1", "Y1", "X2", "Y2"]
+
+        for obj in objects:
+            class_name = model.names[obj.class_id]
+            df_name = pd.DataFrame([{"ID" : obj.track_id, "Class" : class_name}, {}], columns=name_header)
+            df_name.to_excel(writer, sheet_name=f"{obj.track_id} {class_name}", index=False, header=name_header)
+
+            frames_row = writer.sheets[f"{obj.track_id} {class_name}"].max_row
+            df_frames = pd.DataFrame([{"Frame_ID" : frame_id, "X1" : x1, "Y1" : y1, "X2" : x2, "Y2" : y2}
+                                      for frame_id, (x1, y1, x2, y2) in zip([position.frame_id for position in obj.positions],
+                                                          [position.rectangle for position in obj.positions])], columns=frame_header)
+            df_frames.to_excel(writer, sheet_name=f"{obj.track_id} {class_name}", index=False, header=frame_header, startrow=frames_row)
 
 
 def main():
@@ -30,26 +57,28 @@ def main():
     model_path = model_dir_path + model_name
     model = YOLO(model_path)
 
-    video_name = "cars_driving_video.mp4"
-    video_dir_path = "../materials/"
-    video_path = video_dir_path + video_name
+    video_name = "park_&_kid_video"
+    video_dir_path = "../materials/" + video_name + '/'
+    video_format = ".mp4"
+    table_format = ".xlsx"
+
+    video_path = video_dir_path + video_name + video_format
+    output_video_path = video_dir_path + "result_" + video_name + video_format
+    output_table_path = video_dir_path + "result_table_" + video_name + table_format
+
     cap = cv2.VideoCapture(video_path)
+    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 
     video_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     video_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS)
-
-    output_path = video_dir_path + "result_" + video_name
-    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-    output_writer = cv2.VideoWriter(output_path, fourcc, fps, (video_width, video_height))
+    output_writer = cv2.VideoWriter(output_video_path, fourcc, fps, (video_width, video_height))
 
     scale_factor = min(screen_width / video_width, screen_height / video_height) / 1.5
     font = cv2.FONT_HERSHEY_SIMPLEX
     font_scale = max(video_width, video_height) / 2000.0
     thickness = max(int(font_scale * 2), 2)
     pad = int(font_scale * 10)
-    bg_color = (255, 0, 0)
-    text_color = (255, 255, 255)
 
     objects = []
 
@@ -62,6 +91,7 @@ def main():
     confidence_coef = float(input("Введіть коєфіцієнт впевненості моделі:\n"))
 
     while cap.isOpened():
+        frame_id = int(cap.get(cv2.CAP_PROP_POS_FRAMES))
         ret, frame = cap.read()
         if not ret:
             print("Video ended.")
@@ -95,6 +125,9 @@ def main():
                             break
 
                 x1, y1, x2, y2 = map(int, box)
+
+                curr_obj.append_position(frame_id, x1, y1, x2, y2)
+
                 class_name = model.names[cls]
                 bg_color = curr_obj.bg_color
                 text_color = curr_obj.text_color
@@ -141,6 +174,8 @@ def main():
         if cv2.waitKey(1) & 0xFF == ord('q'):
             print("User quit.")
             break
+
+    write_objects_to_excel(output_table_path, objects, model)
 
     cap.release()
     output_writer.release()
