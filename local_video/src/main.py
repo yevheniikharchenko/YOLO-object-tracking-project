@@ -57,7 +57,7 @@ def main():
     model_path = model_dir_path + model_name
     model = YOLO(model_path)
 
-    video_name = "park_&_kid_video"
+    video_name = "marathon_video"
     video_dir_path = "../materials/" + video_name + '/'
     video_format = ".mp4"
     table_format = ".xlsx"
@@ -76,7 +76,7 @@ def main():
 
     scale_factor = min(screen_width / video_width, screen_height / video_height) / 1.5
     font = cv2.FONT_HERSHEY_SIMPLEX
-    font_scale = max(video_width, video_height) / 2000.0
+    font_scale : int = round(max(video_width, video_height) / 2000.0)
     thickness = max(int(font_scale * 2), 2)
     pad = int(font_scale * 10)
 
@@ -160,6 +160,9 @@ def main():
                 object_bg_bottom_right = (x2, y2)
                 cv2.rectangle(annotated_frame, object_bg_top_left, object_bg_bottom_right, bg_color,
                               thickness=thickness * 3)
+
+                for (x1, y1, x2, y2) in [position.rectangle for position in curr_obj.positions[-50:-1]]:
+                    cv2.circle(annotated_frame, ((x1 + x2) // 2, (y1 + y2) // 2), radius=font_scale, color=bg_color, thickness=-1)
 
         output_writer.write(annotated_frame)
 
