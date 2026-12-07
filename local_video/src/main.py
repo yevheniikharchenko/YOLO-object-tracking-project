@@ -58,7 +58,7 @@ def main():
     model_path = model_dir_path + model_name
     model = YOLO(model_path)
 
-    video_name = "running_video"
+    video_name = "marathon_video"
     video_dir_path = "../materials/" + video_name + '/'
     video_format = ".mp4"
     table_format = ".xlsx"
@@ -162,18 +162,24 @@ def main():
                 cv2.rectangle(annotated_frame, object_bg_top_left, object_bg_bottom_right, bg_color,
                               thickness=thickness * 3)
 
-                if len(curr_obj.positions) > 1:
+        tail_length = 50
+        for obj in objects:
+            if len(obj.positions) > 1:
+                frames_missing = frame_id - obj.positions[-1].frame_id
+                visible_points = tail_length - frames_missing
+
+                if visible_points > 1:
                     points = np.array(
                         [[(pos.rectangle[0] + pos.rectangle[2]) // 2,
                           (pos.rectangle[1] + pos.rectangle[3]) // 2]
-                         for pos in curr_obj.positions[-50:]],
+                         for pos in obj.positions[-visible_points:]],
                         dtype=np.int32
                     )
                     cv2.polylines(
                         annotated_frame,
                         [points],
                         isClosed=False,
-                        color=bg_color,
+                        color=obj.bg_color,
                         thickness=thickness,
                         lineType=cv2.LINE_AA
                     )
