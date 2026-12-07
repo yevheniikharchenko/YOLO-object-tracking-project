@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import cv2
 import re
 import tkinter as tk
@@ -57,7 +58,7 @@ def main():
     model_path = model_dir_path + model_name
     model = YOLO(model_path)
 
-    video_name = "marathon_video"
+    video_name = "running_video"
     video_dir_path = "../materials/" + video_name + '/'
     video_format = ".mp4"
     table_format = ".xlsx"
@@ -161,8 +162,21 @@ def main():
                 cv2.rectangle(annotated_frame, object_bg_top_left, object_bg_bottom_right, bg_color,
                               thickness=thickness * 3)
 
-                for (x1, y1, x2, y2) in [position.rectangle for position in curr_obj.positions[-50:-1]]:
-                    cv2.circle(annotated_frame, ((x1 + x2) // 2, (y1 + y2) // 2), radius=font_scale, color=bg_color, thickness=-1)
+                if len(curr_obj.positions) > 1:
+                    points = np.array(
+                        [[(pos.rectangle[0] + pos.rectangle[2]) // 2,
+                          (pos.rectangle[1] + pos.rectangle[3]) // 2]
+                         for pos in curr_obj.positions[-50:]],
+                        dtype=np.int32
+                    )
+                    cv2.polylines(
+                        annotated_frame,
+                        [points],
+                        isClosed=False,
+                        color=bg_color,
+                        thickness=thickness,
+                        lineType=cv2.LINE_AA
+                    )
 
         output_writer.write(annotated_frame)
 
