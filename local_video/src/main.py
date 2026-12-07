@@ -59,12 +59,12 @@ def main():
     model_path = model_dir_path + model_name
     model = YOLO(model_path)
 
-    video_name = "marathon_video"
-    video_dir_path = "../materials/" + video_name + '/'
+    video_name = "running_video"
     input_video_format = ".mp4"
     output_video_format = ".mp4"
     table_format = ".xlsx"
 
+    video_dir_path = "../materials/" + video_name + '/'
     video_path = video_dir_path + video_name + input_video_format
     output_video_path = video_dir_path + "result_" + video_name + output_video_format
     output_table_path = video_dir_path + "result_table_" + video_name + table_format
@@ -74,6 +74,7 @@ def main():
     video_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     video_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS)
+
     output_writer = imageio.get_writer(
         output_video_path,
         fps=fps,
