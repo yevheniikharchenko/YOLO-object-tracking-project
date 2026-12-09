@@ -4,6 +4,8 @@ import imageio.v2 as imageio
 import cv2
 import re
 import tkinter as tk
+import threading
+import queue
 from color_generator import ColorPairGenerator
 from ultralytics import YOLO
 
@@ -12,7 +14,7 @@ class FramePosition:
         self.frame_id = frame_id
         self.rectangle = (x1, y1, x2, y2)
 
-class Object:
+class VideoObject:
     def __init__(self, obj_id: int, class_id: int, color_pair: tuple = None):
         self.track_id = obj_id
         self.class_id = class_id
@@ -30,6 +32,55 @@ class Object:
 
     def append_position(self, frame_id : int, x1 : int, y1 : int, x2 : int, y2 : int):
         self.positions.append(FramePosition(frame_id, x1, y1, x2, y2))
+
+class AsyncVideoWriter:
+    def __init__(self, output_path, fps, codec='libx264', pixelformat='yuv420p', macro_block_size=1):
+        self.frame_queue = queue.Queue(maxsize=128)
+        self.output_path = output_path
+        self.fps = fps
+        self.codec = codec
+        self.pixelformat = pixelformat
+        self.macro_block_size = macro_block_size
+
+        self.stopped = False
+
+        self.worker_thread = threading.Thread(target=self._write_worker, daemon=True)
+        self.worker_thread.start()
+
+    def _write_worker(self):
+        writer = imageio.get_writer(
+            self.output_path,
+            fps=self.fps,
+            codec=self.codec,
+            pixelformat=self.pixelformat,
+            macro_block_size=self.macro_block_size
+        )
+
+        while True:
+            try:
+                frame = self.frame_queue.get(timeout=1.0)
+
+                if frame is None:
+                    self.frame_queue.task_done()
+                    break
+
+                writer.append_data(frame)
+                self.frame_queue.task_done()
+
+            except queue.Empty:
+                if self.stopped:
+                    break
+
+        writer.close()
+
+    def write(self, frame):
+        if not self.stopped:
+            self.frame_queue.put(frame, block=True)
+
+    def close(self):
+        self.stopped = True
+        self.frame_queue.put(None)
+        self.worker_thread.join()
 
 def write_objects_to_excel(filepath : str, objects : dict, model : YOLO):
     with pd.ExcelWriter(filepath, mode='w', engine='openpyxl') as writer:
@@ -59,7 +110,7 @@ def main():
     model_path = model_dir_path + model_name
     model = YOLO(model_path)
 
-    video_name = "running_video"
+    video_name = "marathon_video"
     input_video_format = ".mp4"
     output_video_format = ".mp4"
     table_format = ".xlsx"
@@ -75,7 +126,7 @@ def main():
     video_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS)
 
-    output_writer = imageio.get_writer(
+    async_writer = AsyncVideoWriter(
         output_video_path,
         fps=fps,
         codec='libx264',
@@ -125,7 +176,7 @@ def main():
 
             for box, cls, conf, obj_id in zip(boxes, classes, confs, curr_object_ids):
                 if not (obj_id in objects):
-                    objects[obj_id] = Object(obj_id, cls)
+                    objects[obj_id] = VideoObject(obj_id, cls)
                 curr_obj = objects[obj_id]
 
                 x1, y1, x2, y2 = map(int, box)
@@ -191,7 +242,7 @@ def main():
                     )
 
         rgb_frame = cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB)
-        output_writer.append_data(rgb_frame)
+        async_writer.write(rgb_frame)
 
         preview_frame = cv2.resize(
             annotated_frame,
@@ -208,7 +259,7 @@ def main():
     write_objects_to_excel(output_table_path, objects, model)
 
     cap.release()
-    output_writer.close()
+    async_writer.close()
     cv2.destroyAllWindows()
 
 if __name__ == "__main__":
