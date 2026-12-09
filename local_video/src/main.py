@@ -7,6 +7,7 @@ from ultralytics import YOLO
 from video_object import VideoObject
 from async_video_writer import AsyncVideoWriter
 from table_writing import write_objects_to_excel
+from visualizer import Visualizer
 
 def main():
     root = tk.Tk()
@@ -49,6 +50,8 @@ def main():
     thickness = max(int(font_scale * 2), 2)
     pad = int(font_scale * 10)
 
+    video_visualizer = Visualizer(font, font_scale, thickness, pad)
+
     objects = {}
 
     object_classes = list(map(int,
@@ -89,41 +92,16 @@ def main():
                 curr_obj = objects[obj_id]
 
                 x1, y1, x2, y2 = map(int, box)
-
                 curr_obj.append_position(frame_id, x1, y1, x2, y2)
 
                 class_name = model.names[cls]
+                label = f"{obj_id} {class_name} {conf:.2f}"
+
                 bg_color = curr_obj.bg_color
                 text_color = curr_obj.text_color
 
-                label = f"{obj_id} {class_name} {conf:.2f}"
-
-                (w, h), baseline = cv2.getTextSize(label, font, font_scale, thickness)
-
-                if y1 - h - pad * 2 < 0:
-                    label_bg_top_left = (x1, y1)
-                    label_bg_bottom_right = (x1 + w + pad, y1 + h + pad * 2)
-                    label_text_org = (x1 + pad // 2, y1 + h + pad)
-                else:
-                    label_bg_top_left = (x1, y1 - h - pad * 2)
-                    label_bg_bottom_right = (x1 + w + pad, y1)
-                    label_text_org = (x1 + pad // 2, y1 - pad)
-
-                cv2.rectangle(annotated_frame, label_bg_top_left, label_bg_bottom_right, bg_color, -1)
-                cv2.putText(
-                    img=annotated_frame,
-                    text=label,
-                    org=label_text_org,
-                    fontFace=font,
-                    fontScale=font_scale,
-                    color=text_color,
-                    thickness=thickness
-                )
-
-                object_bg_top_left = (x1, y1)
-                object_bg_bottom_right = (x2, y2)
-                cv2.rectangle(annotated_frame, object_bg_top_left, object_bg_bottom_right, bg_color,
-                              thickness=thickness * 3)
+                video_visualizer.draw_object_bbox(annotated_frame, x1, y1, x2, y2, bg_color)
+                video_visualizer.draw_object_label(annotated_frame, x1, y1, label, bg_color, text_color)
 
         tail_length = 50
         for obj in objects.values():
@@ -141,14 +119,7 @@ def main():
                          for pos in obj.positions[-visible_points:]],
                         dtype=np.int32
                     )
-                    cv2.polylines(
-                        annotated_frame,
-                        [points],
-                        isClosed=False,
-                        color=obj.bg_color,
-                        thickness=thickness,
-                        lineType=cv2.LINE_AA
-                    )
+                    video_visualizer.draw_trajectory(annotated_frame, points, obj.bg_color)
 
         rgb_frame = cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB)
         async_writer.write(rgb_frame)
