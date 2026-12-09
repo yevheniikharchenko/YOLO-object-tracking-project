@@ -1,103 +1,12 @@
-import pandas as pd
 import numpy as np
-import imageio.v2 as imageio
 import cv2
 import re
 import tkinter as tk
-import threading
-import queue
-from color_generator import ColorPairGenerator
 from ultralytics import YOLO
 
-class FramePosition:
-    def __init__(self, frame_id : int, x1 : int, y1 : int, x2 : int, y2 : int):
-        self.frame_id = frame_id
-        self.rectangle = (x1, y1, x2, y2)
-
-class VideoObject:
-    def __init__(self, obj_id: int, class_id: int, color_pair: tuple = None):
-        self.track_id = obj_id
-        self.class_id = class_id
-
-        if color_pair is None:
-            color_pair = ColorPairGenerator.get_readable_pair()
-
-        self.bg_color = color_pair[0]
-        self.text_color = color_pair[1]
-
-        self.positions = []
-
-    def generate_colors(self):
-        self.bg_color, self.text_color = ColorPairGenerator.get_readable_pair()
-
-    def append_position(self, frame_id : int, x1 : int, y1 : int, x2 : int, y2 : int):
-        self.positions.append(FramePosition(frame_id, x1, y1, x2, y2))
-
-class AsyncVideoWriter:
-    def __init__(self, output_path, fps, codec='libx264', pixelformat='yuv420p', macro_block_size=1):
-        self.frame_queue = queue.Queue(maxsize=128)
-        self.output_path = output_path
-        self.fps = fps
-        self.codec = codec
-        self.pixelformat = pixelformat
-        self.macro_block_size = macro_block_size
-
-        self.stopped = False
-
-        self.worker_thread = threading.Thread(target=self._write_worker, daemon=True)
-        self.worker_thread.start()
-
-    def _write_worker(self):
-        writer = imageio.get_writer(
-            self.output_path,
-            fps=self.fps,
-            codec=self.codec,
-            pixelformat=self.pixelformat,
-            macro_block_size=self.macro_block_size
-        )
-
-        while True:
-            try:
-                frame = self.frame_queue.get(timeout=1.0)
-
-                if frame is None:
-                    self.frame_queue.task_done()
-                    break
-
-                writer.append_data(frame)
-                self.frame_queue.task_done()
-
-            except queue.Empty:
-                if self.stopped:
-                    break
-
-        writer.close()
-
-    def write(self, frame):
-        if not self.stopped:
-            self.frame_queue.put(frame, block=True)
-
-    def close(self):
-        self.stopped = True
-        self.frame_queue.put(None)
-        self.worker_thread.join()
-
-def write_objects_to_excel(filepath : str, objects : dict, model : YOLO):
-    with pd.ExcelWriter(filepath, mode='w', engine='openpyxl') as writer:
-        name_header = ["ID", "Class"]
-        frame_header = ["Frame_ID", "X1", "Y1", "X2", "Y2"]
-
-        for obj in objects.values():
-            class_name = model.names[obj.class_id]
-            df_name = pd.DataFrame([{"ID" : obj.track_id, "Class" : class_name}, {}], columns=name_header)
-            df_name.to_excel(writer, sheet_name=f"{obj.track_id} {class_name}", index=False, header=name_header)
-
-            frames_row = writer.sheets[f"{obj.track_id} {class_name}"].max_row
-            df_frames = pd.DataFrame([{"Frame_ID" : frame_id, "X1" : x1, "Y1" : y1, "X2" : x2, "Y2" : y2}
-                                      for frame_id, (x1, y1, x2, y2) in zip([position.frame_id for position in obj.positions],
-                                                          [position.rectangle for position in obj.positions])], columns=frame_header)
-            df_frames.to_excel(writer, sheet_name=f"{obj.track_id} {class_name}", index=False, header=frame_header, startrow=frames_row)
-
+from video_object import VideoObject
+from async_video_writer import AsyncVideoWriter
+from table_writing import write_objects_to_excel
 
 def main():
     root = tk.Tk()
