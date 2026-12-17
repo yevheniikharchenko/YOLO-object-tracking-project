@@ -1,10 +1,7 @@
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
-from lib.object_tracker import StreamObjectTracker
-from lib.paths import MODELS_DIR
+from yolo_tracking_lib.object_tracker import StreamObjectTracker
+from yolo_tracking_lib.paths import MODELS_DIR
 from datetime import datetime
 
 MATERIALS_DIR = Path(__file__).resolve().parents[1] / "materials"
