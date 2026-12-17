@@ -122,15 +122,11 @@ def main():
     cv2.imwrite("../materials/result_" + image_name, resized_image)
     cv2.imshow(window_name, resized_image)
 
-    # waitKey(0) не помічає закриття вікна хрестиком і зависає, тому чекаємо короткими кроками:
-    # будь-яка клавіша (не залежить від розкладки) або закрите вікно завершують роботу
     while cv2.waitKey(100) == -1:
         try:
-            # Win32 / GTK: закрите вікно невидиме (0) або вже не існує (-1)
             if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
                 break
         except cv2.error:
-            # Qt: закрите вікно знищується повністю, і запит його властивості кидає помилку
             break
     cv2.destroyAllWindows()
 

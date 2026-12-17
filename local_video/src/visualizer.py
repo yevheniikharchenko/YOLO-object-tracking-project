@@ -1,11 +1,9 @@
 import cv2
 
-EXIT_KEYS = (27, ord('q'), ord('Q'))  # Esc працює на будь-якій розкладці; q/Q - лише на англійській
+EXIT_KEYS = (27, ord('q'), ord('Q'))
 
 
 def is_exit_requested(window_name: str, delay: int = 1) -> bool:
-    """Чекає на клавішу delay мс і повертає True, якщо користувач хоче закрити вікно:
-    натиснув Esc / Q або закрив вікно хрестиком."""
     key = cv2.waitKey(delay) & 0xFF
     if key in EXIT_KEYS:
         return True
@@ -13,12 +11,9 @@ def is_exit_requested(window_name: str, delay: int = 1) -> bool:
 
 
 def is_window_closed(window_name: str) -> bool:
-    """Перевіряє, чи закрив користувач вікно хрестиком."""
     try:
-        # Win32 / GTK: закрите вікно невидиме (0) або вже не існує (-1)
         return cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1
     except cv2.error:
-        # Qt: закрите вікно знищується повністю, і запит його властивості кидає помилку
         return True
 
 
@@ -31,8 +26,6 @@ class Visualizer:
 
     @classmethod
     def from_frame_size(cls, frame_width: int, frame_height: int, font=cv2.FONT_HERSHEY_SIMPLEX):
-        # Масштаб тексту пропорційний розміру кадру, але не менший за 0.5:
-        # інакше для малих кадрів (напр. вебкамера 640x480) він стає 0 і підписи зникають.
         font_scale = max(max(frame_width, frame_height) / 2000.0, 0.5)
         thickness = max(int(font_scale * 2), 2)
         pad = max(int(font_scale * 10), 5)
