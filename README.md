@@ -9,11 +9,8 @@ University project of object detection using YOLO (ultralytics) lib.
 yolo-object-tracking-project/
 ├── pyproject.toml              опис проєкту та залежностей
 ├── src/
-│   └── yolo_tracking_lib/      спільна бібліотека: трекери, візуалізація, запис результатів
-├── apps/                       програми для кожного режиму роботи
-│   ├── single_image/main.py    обробка одиничного зображення
-│   ├── local_video/main.py     обробка відеофайлу
-│   └── stream_video/main.py    обробка потоку з вебкамери
+│   └── yolo_tracking_lib/      бібліотека: трекери, візуалізація, запис результатів
+│       └── cli.py              команда yolo-track
 ├── data/
 │   ├── models/                 моделі YOLO (yolo11n.pt, yolo11m.pt, yolo26n.pt)
 │   └── materials/              вхідні файли та результати, окремо для кожного режиму
@@ -55,7 +52,7 @@ yolo-object-tracking-project/
    pip install -e .
    ```
 
-Команда встановлює всі залежності з `pyproject.toml` (ultralytics, OpenCV, pandas тощо) і робить пакет `yolo_tracking_lib` з папки `src/` доступним для імпорту. Код при цьому не копіюється: середовище посилається на папку проєкту, тож зміни в коді діють одразу, без повторного встановлення.
+Команда встановлює всі залежності з `pyproject.toml` (ultralytics, OpenCV, pandas тощо), робить пакет `yolo_tracking_lib` з папки `src/` доступним для імпорту та додає в середовище команду `yolo-track`. Код при цьому не копіюється: середовище посилається на папку проєкту, тож зміни в коді діють одразу, без повторного встановлення.
 
 Встановлення потрібно виконати один раз для кожного нового середовища, а також повторити, якщо змінилося розташування пакета або вміст `pyproject.toml`. Без нього запуск завершиться помилкою `ModuleNotFoundError: No module named 'yolo_tracking_lib'`.
 
@@ -67,27 +64,82 @@ pip uninstall yolo_object_tracking
 
 ## Запуск
 
-Скрипти можна запускати з будь-якої директорії: шляхи до моделей і матеріалів визначаються від розташування файлів.
-
-Одиничне зображення:
+Після встановлення в активованому середовищі доступна команда `yolo-track`. Її можна запускати з будь-якої директорії. Режим роботи вказується першим аргументом:
 
 ```bash
-python apps/single_image/main.py
+yolo-track image people_crowd.jpg
 ```
-
-Відеофайл:
 
 ```bash
-python apps/local_video/main.py
+yolo-track video marathon_video.mp4
 ```
-
-Вебкамера:
 
 ```bash
-python apps/stream_video/main.py
+yolo-track stream
 ```
 
-Після запуску програма запитує коди класів об'єктів (наприклад, `0` - люди, `2` - автомобілі) та коефіцієнт впевненості моделі. Назва вхідного зображення чи відео та модель задаються у відповідному `apps/<режим>/main.py`.
+Ту саму команду можна викликати і так:
+
+```bash
+python -m yolo_tracking_lib image people_crowd.jpg
+```
+
+Довідка щодо всіх параметрів:
+
+```bash
+yolo-track --help
+```
+
+```bash
+yolo-track video --help
+```
+
+### Вхідні файли
+
+Для `image` і `video` вказується шлях до файлу або лише його назва. Назва шукається в `data/materials/single_image/` або `data/materials/local_video/` відповідно; для відео також у підпапці з такою самою назвою, наприклад `data/materials/local_video/marathon_video/marathon_video.mp4`.
+
+### Параметри
+
+Спільні для всіх режимів:
+
+| Параметр | Опис |
+|---|---|
+| `--model МОДЕЛЬ` | назва моделі з `data/models/` або шлях до файлу моделі (за замовчуванням `yolo11n.pt`) |
+| `--classes ID [ID ...]` | коди класів об'єктів: `0` - люди, `2` - автомобілі, `24` - рюкзаки, `39` - пляшки, `63` - ноутбуки |
+| `--conf ЧИСЛО` | коефіцієнт впевненості моделі від 0 до 1, наприклад `0.25` |
+| `--record` | зберегти оброблене зображення або відео |
+| `--table` | зберегти таблицю Excel з координатами об'єктів |
+| `--output-dir ДИРЕКТОРІЯ` | директорія для результатів |
+
+Якщо `--classes` або `--conf` не вказано, програма запитає їх під час запуску.
+
+Лише для `stream`:
+
+| Параметр | Опис |
+|---|---|
+| `--camera ІНДЕКС` | індекс вебкамери (за замовчуванням `0`) |
+| `--width ШИРИНА`, `--height ВИСОТА` | розмір кадру (за замовчуванням `640` × `480`) |
+| `--fps FPS` | частота кадрів записаного відео (за замовчуванням `30`) |
+
+### Приклади
+
+Відео з людьми та автомобілями, із записом відео й таблиці:
+
+```bash
+yolo-track video marathon_video.mp4 --classes 0 2 --conf 0.3 --record --table
+```
+
+Зображення з іншою моделлю, без запису:
+
+```bash
+yolo-track image cars_corner.jpg --model yolo11m.pt --classes 2 --conf 0.25
+```
+
+Друга вебкамера в роздільності 1280×720 із записом у власну директорію:
+
+```bash
+yolo-track stream --camera 1 --width 1280 --height 720 --record --output-dir recordings
+```
 
 ## Керування вікном
 
@@ -96,6 +148,8 @@ python apps/stream_video/main.py
 
 ## Результати
 
-- Зображення: `data/materials/single_image/result_<назва>.jpg`.
-- Відеофайл: оброблене відео та таблиця Excel з координатами об'єктів у `data/materials/local_video/<назва_відео>/`.
-- Вебкамера: за замовчуванням нічого не записує. Щоб записати відео й таблицю, передайте `enable_video_writing=True` та `enable_table_writing=True` у `StreamObjectTracker` у `apps/stream_video/main.py`; результати зберігаються в `data/materials/stream_video/stream_<дата_час>/`.
+За замовчуванням результат лише показується у вікні, і нічого не записується. Запис вмикається прапорцями `--record` (зображення або відео) та `--table` (таблиця Excel). Якщо `--output-dir` не вказано, результати зберігаються так:
+
+- Зображення: `data/materials/single_image/result_<назва>.jpg` і `result_table_<назва>.xlsx`.
+- Відеофайл: `data/materials/local_video/<назва_відео>/result_<назва_відео>.mp4` і `result_table_<назва_відео>.xlsx`.
+- Вебкамера: `data/materials/stream_video/stream_<дата_час>/`.
