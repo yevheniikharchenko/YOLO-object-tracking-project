@@ -11,9 +11,10 @@ from ..visualization.visualizer import Visualizer, is_exit_requested, is_window_
 from ..output.async_video_writer import AsyncVideoWriter
 from .tracked_object import TrackedObject
 from ..output.table_writing import write_objects_to_excel
+from ..distance.meter import ObjectDistanceMeter
 
 class ObjectTracker(ABC):
-    def __init__(self, model_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None):
+    def __init__(self, model_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None):
         if enable_recording and output_path is None:
             raise ValueError("Для запису результату потрібно вказати output_path")
         if enable_table_writing and output_table_path is None:
@@ -28,6 +29,7 @@ class ObjectTracker(ABC):
         self.objects = {}
         self.object_classes = object_classes
         self.confidence_coef = confidence_coef
+        self.distance_meter = distance_meter
         self.window_name = "<window_name>"
 
         root = tk.Tk()
@@ -71,7 +73,8 @@ class ObjectTracker(ABC):
 
     def _write_objects_to_excel(self):
         self._ensure_parent_dir(self.output_table_path)
-        write_objects_to_excel(self.output_table_path, self.objects, self.model.names)
+        write_objects_to_excel(self.output_table_path, self.objects, self.model.names,
+                               include_distance=self.distance_meter is not None)
 
     def _process_predictions(self, frame: np.ndarray, frame_id: int, results, visualizer: Visualizer) -> list:
         curr_object_ids = []
@@ -81,17 +84,24 @@ class ObjectTracker(ABC):
             classes = results[0].boxes.cls.int().cpu().tolist()
             confs = results[0].boxes.conf.cpu().tolist()
             curr_object_ids = results[0].boxes.id.int().cpu().tolist()
+            frame_height, frame_width = frame.shape[:2]
 
             for box, cls, conf, obj_id in zip(boxes, classes, confs, curr_object_ids):
                 if obj_id not in self.objects:
                     self.objects[obj_id] = TrackedObject(obj_id, cls)
                 curr_obj = self.objects[obj_id]
 
-                x1, y1, x2, y2 = map(int, box)
-                curr_obj.append_position(frame_id, x1, y1, x2, y2)
-
                 class_name = self.model.names[cls]
+                distance = None
+                if self.distance_meter is not None:
+                    distance = self.distance_meter.measure(obj_id, class_name, box, frame_id, (frame_width, frame_height))
+
+                x1, y1, x2, y2 = map(int, box)
+                curr_obj.append_position(frame_id, x1, y1, x2, y2, distance)
+
                 label = f"{obj_id} {class_name} {conf:.2f}"
+                if distance is not None:
+                    label += f" {distance.smoothed.distance:.1f}m" + ("?" if distance.smoothed.truncated else "")
 
                 visualizer.draw_object_bbox(frame, x1, y1, x2, y2, curr_obj.bg_color)
                 visualizer.draw_object_label(frame, x1, y1, label, curr_obj.bg_color, curr_obj.text_color)
@@ -99,8 +109,8 @@ class ObjectTracker(ABC):
         return curr_object_ids
 
 class FrameSeriesObjectTracker(ObjectTracker):
-    def __init__(self, model_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None):
-        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef)
+    def __init__(self, model_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None):
+        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter)
 
         self.tail_length = 50
         self.window_name = "Video tracking (Press Esc or Q to exit)"
@@ -186,8 +196,8 @@ class FrameSeriesObjectTracker(ObjectTracker):
             self._write_objects_to_excel()
 
 class VideoObjectTracker(FrameSeriesObjectTracker):
-    def __init__(self, model_path: str | Path, video_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None):
-        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef)
+    def __init__(self, model_path: str | Path, video_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None):
+        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter)
         self.video_path = video_path
         self.end_message = "Відео завершилось."
 
@@ -204,8 +214,8 @@ class VideoObjectTracker(FrameSeriesObjectTracker):
         return f"Помилка: Не вдалося відкрити відео за шляхом {self.video_path}"
 
 class StreamObjectTracker(FrameSeriesObjectTracker):
-    def __init__(self, model_path: str | Path, webcam_index: int = 0, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, frame_width: int = 640, frame_height: int = 480, fps: float = 30):
-        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef)
+    def __init__(self, model_path: str | Path, webcam_index: int = 0, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, frame_width: int = 640, frame_height: int = 480, fps: float = 30):
+        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter)
         self.webcam_index = webcam_index
         self.end_message = "Не вдалося отримати кадр з вебкамери."
         self.frame_width = frame_width
@@ -228,8 +238,8 @@ class StreamObjectTracker(FrameSeriesObjectTracker):
         return f"Помилка: Не вдалося отримати стрим за вебкамерою ID: {self.webcam_index}"
 
 class ImageObjectTracker(ObjectTracker):
-    def __init__(self, model_path: str | Path, image_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None):
-        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef)
+    def __init__(self, model_path: str | Path, image_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None):
+        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter)
         self.image_path = image_path
         self.window_name = "Result (Press any key or close the window to exit)"
 

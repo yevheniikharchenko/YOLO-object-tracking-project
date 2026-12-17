@@ -23,7 +23,7 @@ def test_default_classes_are_coco_classes():
 
 def test_defaults_are_used_by_default():
     sizes = ObjectSizes()
-    assert sizes["person"] == ObjectSize(height=1.70, width=0.45)
+    assert sizes["person"] == ObjectSize(height=1.70)
     assert len(sizes) == len(DEFAULT_OBJECT_SIZES)
 
 
@@ -50,7 +50,7 @@ def test_overrides_and_additions():
 
 def test_defaults_are_not_modified():
     ObjectSizes({"person": ObjectSize(height=1.80)})
-    assert DEFAULT_OBJECT_SIZES["person"] == ObjectSize(height=1.70, width=0.45)
+    assert DEFAULT_OBJECT_SIZES["person"] == ObjectSize(height=1.70)
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"height": 0}, {"width": -1}, {"height": 1.7, "width": 0}])

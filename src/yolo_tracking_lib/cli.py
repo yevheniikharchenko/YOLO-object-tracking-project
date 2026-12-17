@@ -3,7 +3,7 @@ from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from .paths import MODELS_DIR, MATERIALS_DIR
+from .paths import CAMERAS_DIR, DATA_DIR, MODELS_DIR, MATERIALS_DIR
 
 IMAGE_MATERIALS_DIR = MATERIALS_DIR / "single_image"
 VIDEO_MATERIALS_DIR = MATERIALS_DIR / "local_video"
@@ -47,6 +47,35 @@ def positive_float(value: str) -> float:
     return number
 
 
+def fov_value(value: str) -> float:
+    try:
+        fov = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{value}' не є числом")
+    if not 0 < fov < 180:
+        raise argparse.ArgumentTypeError(f"{value} має бути в межах від 0 до 180 градусів (не включно)")
+    return fov
+
+
+SMOOTHING_METHODS = ("kalman", "exponential", "moving-average", "none")
+
+
+def add_distance_arguments(parser: argparse.ArgumentParser):
+    group = parser.add_argument_group(
+        "розрахунок відстаней (вмикається параметром --camera-config або --fov; "
+        "розрахований на горизонтальний ракурс камери)")
+    camera = group.add_mutually_exclusive_group()
+    camera.add_argument("--camera-config", metavar="ФАЙЛ",
+                        help="JSON-файл з параметрами камери: назва файлу з data/cameras або шлях до файлу")
+    camera.add_argument("--fov", type=fov_value, metavar="ГРАДУСИ",
+                        help="діагональний кут огляду камери в градусах, напр. --fov 78")
+    group.add_argument("--object-sizes", metavar="ФАЙЛ",
+                       help="JSON-файл, що змінює або доповнює стандартні розміри класів: "
+                            "назва файлу з data або шлях до файлу")
+    group.add_argument("--smoothing", choices=SMOOTHING_METHODS, default="kalman",
+                       help="метод згладжування відстаней у часі: %(choices)s (за замовчуванням: %(default)s)")
+
+
 def add_common_arguments(parser: argparse.ArgumentParser, title: str, record_help: str, table_help: str, output_dir_help: str):
     group = parser.add_argument_group(title)
     group.add_argument("--model", default="yolo11n.pt", metavar="МОДЕЛЬ",
@@ -60,6 +89,7 @@ def add_common_arguments(parser: argparse.ArgumentParser, title: str, record_hel
     group.add_argument("--record", action="store_true", help=record_help)
     group.add_argument("--table", action="store_true", help=table_help)
     group.add_argument("--output-dir", type=Path, metavar="ДИРЕКТОРІЯ", help=output_dir_help)
+    add_distance_arguments(parser)
 
 
 def build_common_arguments_help() -> str:
@@ -72,6 +102,8 @@ def build_common_arguments_help() -> str:
         output_dir_help="директорія для результатів (за замовчуванням: data/materials/<режим>/...)",
     )
     return (help_parser.format_help().strip() + "\n\n"
+            "Якщо задано параметри камери, біля кожного об'єкта показується відстань до нього в метрах,\n"
+            "а в таблицю Excel додаються координати й відстані.\n"
             "За замовчуванням результат лише показується у вікні, нічого не записується.\n"
             "Особливості параметрів для кожного режиму: yolo-track РЕЖИМ --help")
 
@@ -154,11 +186,49 @@ def find_file(parser: argparse.ArgumentParser, description: str, value: str, can
     parser.error(f"{description} '{value}' не знайдено. Перевірено:\n{checked}")
 
 
+def create_smoother(method: str):
+    from .distance.smoothing import ExponentialSmoother, KalmanSmoother, MovingAverageSmoother
+
+    smoothers = {"kalman": KalmanSmoother, "exponential": ExponentialSmoother,
+                 "moving-average": MovingAverageSmoother}
+    return smoothers[method]() if method in smoothers else None
+
+
+def create_distance_meter(parser: argparse.ArgumentParser, args: argparse.Namespace):
+    if args.camera_config is None and args.fov is None:
+        if args.object_sizes is not None:
+            parser.error("--object-sizes потребує параметрів камери: --camera-config або --fov")
+        return None
+
+    from .distance.camera import CameraIntrinsics
+    from .distance.meter import ObjectDistanceMeter
+    from .distance.object_sizes import ObjectSizes
+
+    try:
+        if args.camera_config is not None:
+            camera_path = find_file(parser, "Конфігурацію камери", args.camera_config,
+                                    [Path(args.camera_config), CAMERAS_DIR / args.camera_config])
+            camera_config = CameraIntrinsics.from_file(camera_path).to_dict()
+        else:
+            camera_config = {"diagonal_fov": args.fov}
+
+        object_sizes = None
+        if args.object_sizes is not None:
+            sizes_path = find_file(parser, "Файл розмірів класів", args.object_sizes,
+                                   [Path(args.object_sizes), DATA_DIR / args.object_sizes])
+            object_sizes = ObjectSizes.from_file(sizes_path)
+    except ValueError as error:
+        parser.error(str(error))
+
+    return ObjectDistanceMeter(camera_config, object_sizes, create_smoother(args.smoothing))
+
+
 def main(argv: list | None = None):
     parser = build_parser()
     args = parser.parse_args(argv)
 
     model_path = find_file(parser, "Модель", args.model, [Path(args.model), MODELS_DIR / args.model])
+    distance_meter = create_distance_meter(parser, args)
 
     from .tracking.object_tracker import ImageObjectTracker, VideoObjectTracker, StreamObjectTracker
 
@@ -168,6 +238,7 @@ def main(argv: list | None = None):
         enable_table_writing=args.table,
         object_classes=args.classes,
         confidence_coef=args.conf,
+        distance_meter=distance_meter,
     )
 
     if args.mode == "image":
