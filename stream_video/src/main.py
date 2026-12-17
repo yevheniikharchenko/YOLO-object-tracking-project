@@ -1,8 +1,6 @@
 from video_object_tracker import StreamObjectTracker
 from datetime import datetime
 
-
-
 def main():
     model_name = "yolo11n.pt"
     model_dir_path = "../models/"
@@ -23,7 +21,6 @@ def main():
         webcam_index=webcam_index,
         output_table_path=output_table_path,
         output_video_path=output_video_path,
-        enable_video_writing=True,
     )
 
     object_tracker.run()

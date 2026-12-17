@@ -215,11 +215,7 @@ class StreamObjectTracker:
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
         scale_factor = min(self.screen_width / video_width, self.screen_height / video_height) / 1.5
-        font_scale = round(max(video_width, video_height) / 2000.0)
-        thickness = max(int(font_scale * 2), 2)
-        pad = int(font_scale * 10)
-
-        video_visualizer = Visualizer(font_scale=font_scale, thickness=thickness, pad=pad)
+        video_visualizer = Visualizer.from_frame_size(video_width, video_height)
         if self.enable_video_writing:
             async_writer = AsyncVideoWriter(self.output_video_path, fps=self.fps)
 
