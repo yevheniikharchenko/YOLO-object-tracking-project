@@ -132,3 +132,7 @@ class CameraIntrinsics:
     @property
     def vertical_fov(self) -> float:
         return _fov(self.height, self.fy)
+
+    @property
+    def diagonal_fov(self) -> float:
+        return _fov(math.hypot(self.width, self.height), math.sqrt(self.fx * self.fy))

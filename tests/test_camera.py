@@ -142,3 +142,8 @@ def test_scaled_to_keeps_fov():
 def test_scaled_to_same_size_returns_same_object():
     camera = CameraIntrinsics.from_fov(640, 480, horizontal_fov=60)
     assert camera.scaled_to(640, 480) is camera
+
+
+def test_diagonal_fov_round_trip():
+    camera = CameraIntrinsics.from_fov(1280, 720, diagonal_fov=78)
+    assert camera.diagonal_fov == pytest.approx(78)
