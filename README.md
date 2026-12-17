@@ -19,7 +19,7 @@ yolo-object-tracking-project/
 ├── tests/                      автоматичні тести (pytest)
 ├── data/
 │   ├── models/                 моделі YOLO (yolo11n.pt, yolo11m.pt, yolo26n.pt)
-│   ├── cameras/                конфігурації камер для розрахунку відстаней (example.json - приклад)
+│   ├── cameras/                конфігурації камер для розрахунку відстаней (example.json - приклад, my_webcam.json - відкалібрована вебкамера 640×480)
 │   └── materials/              вхідні файли та результати, окремо для кожного режиму
 │       ├── single_image/
 │       ├── local_video/
