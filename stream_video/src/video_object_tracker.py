@@ -54,7 +54,6 @@ class VideoObjectTracker:
                 x1, y1, x2, y2 = map(int, box)
                 curr_obj.append_position(frame_id, x1, y1, x2, y2)
 
-                # Візуалізація об'єкта
                 class_name = self.model.names[cls]
                 label = f"{obj_id} {class_name} {conf:.2f}"
 
