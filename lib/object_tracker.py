@@ -5,10 +5,10 @@ import tkinter as tk
 import re
 import os
 
-from lib.visualizer import Visualizer, is_exit_requested
-from lib.async_video_writer import AsyncVideoWriter
-from lib.video_object import VideoObject
-from lib.table_writing import write_objects_to_excel
+from .visualizer import Visualizer, is_exit_requested
+from .async_video_writer import AsyncVideoWriter
+from .video_object import VideoObject
+from .table_writing import write_objects_to_excel
 
 class VideoObjectTracker:
     def __init__(self, model_path: str, video_path: str, output_video_path: str, output_table_path: str):
@@ -90,10 +90,7 @@ class VideoObjectTracker:
         fps = cap.get(cv2.CAP_PROP_FPS)
 
         scale_factor = min(self.screen_width / video_width, self.screen_height / video_height) / 1.5
-        font_scale = round(max(video_width, video_height) / 2000.0)
-        thickness = max(int(font_scale * 2), 2)
-        pad = int(font_scale * 10)
-        video_visualizer = Visualizer(font_scale=font_scale, thickness=thickness, pad=pad)
+        video_visualizer = Visualizer.from_frame_size(video_width, video_height)
 
         async_writer = AsyncVideoWriter(self.output_video_path, fps=fps)
 
@@ -115,7 +112,6 @@ class VideoObjectTracker:
             )
 
             annotated_frame = frame.copy()
-
             curr_ids = self._process_predictions(annotated_frame, frame_id, results, video_visualizer)
             self._draw_active_tails(annotated_frame, frame_id, curr_ids, video_visualizer)
 

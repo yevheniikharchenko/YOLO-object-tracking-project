@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from video_object_tracker import VideoObjectTracker
+from lib.object_tracker import VideoObjectTracker
 
 def main():
     model_name = "yolo11n.pt"
