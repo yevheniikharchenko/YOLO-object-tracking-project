@@ -21,6 +21,5 @@ dependencies = [
 [project.scripts]
 yolo-track = "yolo_tracking_lib.cli:main"
 
-[tool.setuptools]
-packages = ["yolo_tracking_lib"]
-package-dir = {"" = "src"}
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -7,10 +7,10 @@ import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from .visualizer import Visualizer, is_exit_requested, is_window_closed
-from .async_video_writer import AsyncVideoWriter
+from ..visualization.visualizer import Visualizer, is_exit_requested, is_window_closed
+from ..output.async_video_writer import AsyncVideoWriter
 from .tracked_object import TrackedObject
-from .table_writing import write_objects_to_excel
+from ..output.table_writing import write_objects_to_excel
 
 class ObjectTracker(ABC):
     def __init__(self, model_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None):
