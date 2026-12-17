@@ -89,10 +89,7 @@ class VideoObjectTracker:
         fps = cap.get(cv2.CAP_PROP_FPS)
 
         scale_factor = min(self.screen_width / video_width, self.screen_height / video_height) / 1.5
-        font_scale = round(max(video_width, video_height) / 2000.0)
-        thickness = max(int(font_scale * 2), 2)
-        pad = int(font_scale * 10)
-        video_visualizer = Visualizer(font_scale=font_scale, thickness=thickness, pad=pad)
+        video_visualizer = Visualizer.from_frame_size(video_width, video_height)
 
         async_writer = AsyncVideoWriter(self.output_video_path, fps=fps)
 
