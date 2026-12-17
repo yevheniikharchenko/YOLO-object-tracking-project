@@ -9,8 +9,12 @@ University project of object detection using YOLO (ultralytics) lib.
 yolo-object-tracking-project/
 ├── pyproject.toml              опис проєкту та залежностей
 ├── src/
-│   └── yolo_tracking_lib/      бібліотека: трекери, візуалізація, запис результатів
-│       └── cli.py              команда yolo-track
+│   └── yolo_tracking_lib/      бібліотека
+│       ├── tracking/           трекери та об'єкти, що відстежуються
+│       ├── visualization/      малювання рамок, підписів і траєкторій, кольори
+│       ├── output/             запис відео та таблиць Excel
+│       ├── cli.py              команда yolo-track
+│       └── paths.py            шляхи до даних проєкту
 ├── data/
 │   ├── models/                 моделі YOLO (yolo11n.pt, yolo11m.pt, yolo26n.pt)
 │   └── materials/              вхідні файли та результати, окремо для кожного режиму

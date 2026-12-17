@@ -160,7 +160,7 @@ def main(argv: list | None = None):
 
     model_path = find_file(parser, "Модель", args.model, [Path(args.model), MODELS_DIR / args.model])
 
-    from .object_tracker import ImageObjectTracker, VideoObjectTracker, StreamObjectTracker
+    from .tracking.object_tracker import ImageObjectTracker, VideoObjectTracker, StreamObjectTracker
 
     common_kwargs = dict(
         model_path=model_path,

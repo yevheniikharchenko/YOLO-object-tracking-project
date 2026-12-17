@@ -1,4 +1,4 @@
-from .color_generator import ColorPairGenerator
+from ..visualization.color_generator import ColorPairGenerator
 
 class FramePosition:
     def __init__(self, frame_id : int, x1 : int, y1 : int, x2 : int, y2 : int):
