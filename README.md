@@ -1,7 +1,7 @@
 # YOLO-object-tracking-project
 University project of object detection using YOLO (ultralytics) lib.
 
-Університетський проєкт з детекції та трекінгу об'єктів за допомогою YOLO (бібліотека ultralytics). Підтримує три режими роботи: одиничне зображення, відеофайл і потік з вебкамери.
+Університетський проєкт з детекції та трекінгу об'єктів за допомогою YOLO (бібліотека ultralytics). Підтримує три режими роботи: одиничне зображення, відеофайл і потік з вебкамери. Також уміє рахувати відстані до об'єктів і між ними (для горизонтального ракурсу камери), згладжувати їх у часі та будувати графіки відстаней.
 
 ## Структура проєкту
 
@@ -371,7 +371,7 @@ pytest
 
 ## Версії
 
-Поточна версія: 1.0.0. Перелік змін у кожній версії - у [CHANGELOG.md](CHANGELOG.md), архіви вихідного коду - на сторінці [Releases](https://github.com/yevheniikharchenko/YOLO-object-tracking-project/releases).
+Поточна версія: 1.1.0. Перелік змін у кожній версії - у [CHANGELOG.md](CHANGELOG.md), архіви вихідного коду - на сторінці [Releases](https://github.com/yevheniikharchenko/YOLO-object-tracking-project/releases).
 
 Встановлену версію можна перевірити командою:
 
