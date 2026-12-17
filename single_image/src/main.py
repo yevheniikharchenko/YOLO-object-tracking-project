@@ -1,7 +1,12 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import cv2
 import re
 import tkinter as tk
-from color_generator import ColorPairGenerator
+from lib.color_generator import ColorPairGenerator
 from ultralytics import YOLO
 
 class Object:

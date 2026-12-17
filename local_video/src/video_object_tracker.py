@@ -4,10 +4,10 @@ from ultralytics import YOLO
 import tkinter as tk
 import re
 
-from visualizer import Visualizer, is_exit_requested
-from async_video_writer import AsyncVideoWriter
-from video_object import VideoObject
-from table_writing import write_objects_to_excel
+from lib.visualizer import Visualizer, is_exit_requested
+from lib.async_video_writer import AsyncVideoWriter
+from lib.video_object import VideoObject
+from lib.table_writing import write_objects_to_excel
 
 class VideoObjectTracker:
     def __init__(self, model_path: str, video_path: str, output_video_path: str, output_table_path: str):
