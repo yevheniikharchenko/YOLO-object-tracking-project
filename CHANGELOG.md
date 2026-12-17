@@ -4,6 +4,17 @@
 
 Формат базується на [Keep a Changelog](https://keepachangelog.com/uk/1.1.0/), а номери версій відповідають [семантичному версіонуванню](https://semver.org/lang/uk/).
 
+## [Не випущено]
+
+### Додано
+
+- Модуль `distance.smoothing` для згладжування значень у часі окремо для кожного об'єкта або пари об'єктів: ковзне середнє, експоненційне згладжування та фільтр Калмана з моделлю сталої швидкості. Враховує пропущені кадри та скидає стан, якщо об'єкт довго не було видно.
+- Автоматичні тести на `pytest`; встановлення інструментів розробки через `pip install -e ".[dev]"`.
+
+### Змінено
+
+- Бібліотеку розподілено на підпакети `tracking`, `visualization`, `output` і `distance`.
+
 ## [1.0.0] - 2026-12-17
 
 Перший реліз.
@@ -25,4 +36,5 @@
 - Нотатки з порівняння моделей на тестових зображеннях у `docs/testnotes`.
 - Встановлення через `pip install -e .` з переліком залежностей у `pyproject.toml`.
 
+[Не випущено]: https://github.com/yevheniikharchenko/YOLO-object-tracking-project/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/yevheniikharchenko/YOLO-object-tracking-project/releases/tag/v1.0.0

@@ -18,8 +18,14 @@ dependencies = [
     "imageio-ffmpeg",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest"]
+
 [project.scripts]
 yolo-track = "yolo_tracking_lib.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
