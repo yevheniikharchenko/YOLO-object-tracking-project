@@ -7,6 +7,15 @@ class Visualizer:
         self.thickness = thickness
         self.pad = pad
 
+    @classmethod
+    def from_frame_size(cls, frame_width: int, frame_height: int, font=cv2.FONT_HERSHEY_SIMPLEX):
+        # Масштаб тексту пропорційний розміру кадру, але не менший за 0.5:
+        # інакше для малих кадрів (напр. вебкамера 640x480) він стає 0 і підписи зникають.
+        font_scale = max(max(frame_width, frame_height) / 2000.0, 0.5)
+        thickness = max(int(font_scale * 2), 2)
+        pad = max(int(font_scale * 10), 5)
+        return cls(font=font, font_scale=font_scale, thickness=thickness, pad=pad)
+
     def draw_object_bbox(self, frame, x1, y1, x2, y2, color):
         cv2.rectangle(frame, (x1, y1), (x2, y2), color, thickness=self.thickness * 3)
 
