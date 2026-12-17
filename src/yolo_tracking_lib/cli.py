@@ -125,7 +125,9 @@ def build_common_arguments_help() -> str:
             "Особливості параметрів для кожного режиму: yolo-track РЕЖИМ --help\n\n"
             "допоміжні функції:\n"
             "  plot ТАБЛИЦЯ          побудувати графіки відстаней з раніше збереженої таблиці Excel,\n"
-            "                        без повторної обробки; докладніше: yolo-track plot --help")
+            "                        без повторної обробки; докладніше: yolo-track plot --help\n"
+            "  calibrate НАЗВА       створити конфігурацію камери в data/cameras за еталонним об'єктом відомого\n"
+            "                        розміру на відомій відстані; докладніше: yolo-track calibrate --help")
 
 
 def get_version() -> str:
@@ -138,7 +140,8 @@ def get_version() -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="yolo-track",
-        usage="yolo-track [-h] [--version] РЕЖИМ [параметри]\n       yolo-track plot ТАБЛИЦЯ [--output-dir ДИРЕКТОРІЯ]",
+        usage="yolo-track [-h] [--version] РЕЖИМ [параметри]\n       yolo-track plot ТАБЛИЦЯ [--output-dir ДИРЕКТОРІЯ]\n"
+              "       yolo-track calibrate НАЗВА --real-size МЕТРИ --distance МЕТРИ --pixel-size ПІКСЕЛІ [...]",
         description="Детекція та трекінг об'єктів за допомогою YOLO.",
         epilog=build_common_arguments_help(),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -210,7 +213,58 @@ def build_parser() -> argparse.ArgumentParser:
                              help="директорія для графіків (за замовчуванням: піддиректорія plots "
                                   "поруч із таблицею)")
 
+    calibrate_parser = subparsers.add_parser(
+        "calibrate",
+        usage="yolo-track calibrate [-h] НАЗВА --real-size МЕТРИ --distance МЕТРИ --pixel-size ПІКСЕЛІ [ПІКСЕЛІ ...]\n"
+              "                           [--width ШИРИНА] [--height ВИСОТА] [--output-dir ДИРЕКТОРІЯ] [--force]",
+        description="Допоміжна функція: калібрування камери за еталонним об'єктом. Поставте об'єкт відомого "
+                    "розміру (наприклад, людину відомого зросту) на виміряній відстані від камери, запишіть "
+                    "таблицю (--table) і візьміть з неї висоту рамки Y2 - Y1 у пікселях. Команда розраховує "
+                    "фокусну відстань і зберігає конфігурацію камери, яку потім можна передати параметром "
+                    "--camera-config НАЗВА.json.")
+    calibrate_parser.add_argument("name", metavar="НАЗВА",
+                                  help="назва конфігурації, напр. my_webcam (буде збережено як my_webcam.json)")
+    calibrate_parser.add_argument("--real-size", type=positive_float, required=True, metavar="МЕТРИ",
+                                  help="реальна висота еталонного об'єкта в метрах, напр. зріст людини 1.78")
+    calibrate_parser.add_argument("--distance", type=positive_float, required=True, metavar="МЕТРИ",
+                                  help="відстань від камери до об'єкта в метрах, напр. 3")
+    calibrate_parser.add_argument("--pixel-size", type=positive_float, nargs="+", required=True, metavar="ПІКСЕЛІ",
+                                  help="висота рамки об'єкта в пікселях (Y2 - Y1); можна вказати кілька значень "
+                                       "з різних кадрів, тоді береться медіана")
+    calibrate_parser.add_argument("--width", type=positive_int, default=640, metavar="ШИРИНА",
+                                  help="ширина кадру, для якого виміряно рамку (за замовчуванням: %(default)s)")
+    calibrate_parser.add_argument("--height", type=positive_int, default=480, metavar="ВИСОТА",
+                                  help="висота кадру, для якого виміряно рамку (за замовчуванням: %(default)s)")
+    calibrate_parser.add_argument("--output-dir", type=Path, metavar="ДИРЕКТОРІЯ",
+                                  help="директорія для конфігурації (за замовчуванням: data/cameras)")
+    calibrate_parser.add_argument("--force", action="store_true",
+                                  help="перезаписати конфігурацію, якщо файл з такою назвою вже існує")
+
     return parser
+
+
+def run_calibrate(parser: argparse.ArgumentParser, args: argparse.Namespace):
+    from statistics import median
+
+    from .distance.camera import CameraIntrinsics
+
+    name = args.name if args.name.endswith(".json") else f"{args.name}.json"
+    if Path(name).name != name:
+        parser.error(f"Назва '{args.name}' не може містити шлях; директорію задає --output-dir")
+    path = (args.output_dir or CAMERAS_DIR) / name
+    if path.exists() and not args.force:
+        parser.error(f"Конфігурація {path} вже існує; щоб перезаписати її, додайте --force")
+    if any(size > args.height for size in args.pixel_size):
+        parser.error(f"Висота рамки не може перевищувати висоту кадру {args.height}")
+
+    pixel_size = median(args.pixel_size)
+    camera = CameraIntrinsics.from_reference(args.width, args.height, args.real_size, args.distance, pixel_size)
+    camera.to_file(path)
+    print(f"Конфігурацію камери збережено: {path}")
+    print(f"Висота рамки (медіана): {pixel_size:g} пікс., фокусна відстань: {camera.fy:.1f} пікс.")
+    print(f"Кут огляду: горизонтальний {camera.horizontal_fov:.1f}°, вертикальний {camera.vertical_fov:.1f}°, "
+          f"діагональний {camera.diagonal_fov:.1f}°")
+    print(f"Використання: yolo-track stream --camera-config {name} ...")
 
 
 def run_plot(parser: argparse.ArgumentParser, args: argparse.Namespace):
@@ -299,6 +353,9 @@ def main(argv: list | None = None):
 
     if args.mode == "plot":
         run_plot(parser, args)
+        return
+    if args.mode == "calibrate":
+        run_calibrate(parser, args)
         return
 
     model_path = find_file(parser, "Модель", args.model, [Path(args.model), MODELS_DIR / args.model])
