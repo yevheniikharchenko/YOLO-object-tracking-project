@@ -16,6 +16,7 @@ dependencies = [
     "openpyxl",
     "imageio",
     "imageio-ffmpeg",
+    "matplotlib",
 ]
 
 [project.optional-dependencies]

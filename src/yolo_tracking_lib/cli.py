@@ -61,7 +61,7 @@ SMOOTHING_METHODS = ("kalman", "exponential", "moving-average", "none")
 PAIR_MODES = ("nearest", "all")
 
 
-def add_distance_arguments(parser: argparse.ArgumentParser):
+def add_distance_arguments(parser: argparse.ArgumentParser, plot_help: str | None = None):
     group = parser.add_argument_group(
         "розрахунок відстаней (вмикається параметром --camera-config або --fov; "
         "розрахований на горизонтальний ракурс камери)")
@@ -84,9 +84,12 @@ def add_distance_arguments(parser: argparse.ArgumentParser):
                             "(за замовчуванням: усі відстежувані класи)")
     group.add_argument("--max-pair-distance", type=positive_float, metavar="МЕТРИ",
                        help="враховувати лише пари, ближчі за цю відстань, напр. --max-pair-distance 2")
+    if plot_help is not None:
+        group.add_argument("--plot", action="store_true", help=plot_help)
 
 
-def add_common_arguments(parser: argparse.ArgumentParser, title: str, record_help: str, table_help: str, output_dir_help: str):
+def add_common_arguments(parser: argparse.ArgumentParser, title: str, record_help: str, table_help: str, output_dir_help: str,
+                         plot_help: str | None = None):
     group = parser.add_argument_group(title)
     group.add_argument("--model", default="yolo11n.pt", metavar="МОДЕЛЬ",
                        help="назва моделі з data/models або шлях до файлу моделі (за замовчуванням: %(default)s)")
@@ -99,7 +102,7 @@ def add_common_arguments(parser: argparse.ArgumentParser, title: str, record_hel
     group.add_argument("--record", action="store_true", help=record_help)
     group.add_argument("--table", action="store_true", help=table_help)
     group.add_argument("--output-dir", type=Path, metavar="ДИРЕКТОРІЯ", help=output_dir_help)
-    add_distance_arguments(parser)
+    add_distance_arguments(parser, plot_help)
 
 
 def build_common_arguments_help() -> str:
@@ -110,6 +113,8 @@ def build_common_arguments_help() -> str:
         record_help="зберегти оброблене зображення або відео",
         table_help="зберегти таблицю Excel з координатами об'єктів",
         output_dir_help="директорія для результатів (за замовчуванням: data/materials/<режим>/...)",
+        plot_help="побудувати графіки відстаней у часі в піддиректорії plots директорії результатів "
+                  "(лише video і stream)",
     )
     return (help_parser.format_help().strip() + "\n\n"
             "Якщо задано параметри камери, біля кожного об'єкта показується відстань до нього в метрах,\n"
@@ -117,7 +122,10 @@ def build_common_arguments_help() -> str:
             "З параметром --pairs також показуються відстані між об'єктами, а в таблицю додаються аркуші\n"
             "Pairs (відстані між парами на кожному кадрі) і Pairs_summary (підсумок для кожної пари).\n"
             "За замовчуванням результат лише показується у вікні, нічого не записується.\n"
-            "Особливості параметрів для кожного режиму: yolo-track РЕЖИМ --help")
+            "Особливості параметрів для кожного режиму: yolo-track РЕЖИМ --help\n\n"
+            "допоміжні функції:\n"
+            "  plot ТАБЛИЦЯ          побудувати графіки відстаней з раніше збереженої таблиці Excel,\n"
+            "                        без повторної обробки; докладніше: yolo-track plot --help")
 
 
 def get_version() -> str:
@@ -130,7 +138,7 @@ def get_version() -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="yolo-track",
-        usage="yolo-track [-h] [--version] РЕЖИМ [параметри]",
+        usage="yolo-track [-h] [--version] РЕЖИМ [параметри]\n       yolo-track plot ТАБЛИЦЯ [--output-dir ДИРЕКТОРІЯ]",
         description="Детекція та трекінг об'єктів за допомогою YOLO.",
         epilog=build_common_arguments_help(),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -163,6 +171,7 @@ def build_parser() -> argparse.ArgumentParser:
         record_help="зберегти оброблене відео як result_<назва>.mp4",
         table_help="зберегти таблицю Excel з координатами об'єктів на кожному кадрі як result_table_<назва>.xlsx",
         output_dir_help="директорія для результатів (за замовчуванням: data/materials/local_video/<назва>)",
+        plot_help="побудувати графіки відстаней у часі в <директорія результатів>/plots",
     )
 
     stream_parser = subparsers.add_parser(
@@ -176,6 +185,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "як result_table_stream_<дата_час>.xlsx",
         output_dir_help="директорія для результатів "
                         "(за замовчуванням: data/materials/stream_video/stream_<дата_час>)",
+        plot_help="побудувати графіки відстаней у часі в <директорія результатів>/plots; "
+                  "час кожного кадру фіксується під час роботи",
     )
     camera_group = stream_parser.add_argument_group("параметри вебкамери")
     camera_group.add_argument("--camera", type=non_negative_int, default=0, metavar="ІНДЕКС",
@@ -187,7 +198,37 @@ def build_parser() -> argparse.ArgumentParser:
     camera_group.add_argument("--fps", type=positive_float, default=30, metavar="FPS",
                               help="частота кадрів записаного відео (за замовчуванням: %(default)s)")
 
+    plot_parser = subparsers.add_parser(
+        "plot",
+        usage="yolo-track plot [-h] ТАБЛИЦЯ [--output-dir ДИРЕКТОРІЯ]",
+        description="Допоміжна функція: побудова графіків відстаней з раніше збереженої таблиці Excel "
+                    "(результат --table з розрахунком відстаней) без повторної обробки відео. "
+                    "Будуються загальні графіки відстаней до об'єктів і між парами та детальні графіки "
+                    "для об'єктів і пар, видимих щонайменше 1 секунду.")
+    plot_parser.add_argument("table", metavar="ТАБЛИЦЯ", help="шлях до таблиці Excel (.xlsx)")
+    plot_parser.add_argument("--output-dir", type=Path, metavar="ДИРЕКТОРІЯ",
+                             help="директорія для графіків (за замовчуванням: піддиректорія plots "
+                                  "поруч із таблицею)")
+
     return parser
+
+
+def run_plot(parser: argparse.ArgumentParser, args: argparse.Namespace):
+    table_path = find_file(parser, "Таблицю", args.table, [Path(args.table)])
+
+    from .output.plotting import plot_tracking_tables, report_plots
+    from .output.table_writing import read_tables_from_excel
+
+    try:
+        tables = read_tables_from_excel(table_path)
+    except ValueError as error:
+        parser.error(str(error))
+    if not any("Distance_m" in table.frames for table in tables.objects) and tables.pairs is None:
+        parser.error(f"У таблиці {table_path} немає відстаней: збережіть її з параметром --fov або --camera-config")
+
+    output_dir = args.output_dir or table_path.parent / "plots"
+    paths = plot_tracking_tables(tables, output_dir)
+    report_plots(paths, output_dir)
 
 
 def find_file(parser: argparse.ArgumentParser, description: str, value: str, candidates: list) -> Path:
@@ -256,9 +297,15 @@ def main(argv: list | None = None):
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.mode == "plot":
+        run_plot(parser, args)
+        return
+
     model_path = find_file(parser, "Модель", args.model, [Path(args.model), MODELS_DIR / args.model])
     distance_meter = create_distance_meter(parser, args)
     pair_settings = create_pair_settings(parser, args, distance_meter)
+    if getattr(args, "plot", False) and distance_meter is None:
+        parser.error("--plot потребує параметрів камери: --camera-config або --fov")
 
     from .tracking.object_tracker import ImageObjectTracker, VideoObjectTracker, StreamObjectTracker
 
@@ -293,6 +340,7 @@ def main(argv: list | None = None):
             video_path=video_path,
             output_path=output_dir / f"result_{video_path.stem}.mp4",
             output_table_path=output_dir / f"result_table_{video_path.stem}.xlsx",
+            plot_dir=output_dir / "plots" if args.plot else None,
             **common_kwargs,
         )
     else:
@@ -305,6 +353,7 @@ def main(argv: list | None = None):
             frame_width=args.width,
             frame_height=args.height,
             fps=args.fps,
+            plot_dir=output_dir / "plots" if args.plot else None,
             **common_kwargs,
         )
 
