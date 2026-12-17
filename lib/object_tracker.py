@@ -5,6 +5,7 @@ import tkinter as tk
 import re
 import os
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 from .visualizer import Visualizer, is_exit_requested, is_window_closed
 from .async_video_writer import AsyncVideoWriter
@@ -12,7 +13,7 @@ from .tracked_object import TrackedObject
 from .table_writing import write_objects_to_excel
 
 class ObjectTracker(ABC):
-    def __init__(self, model_path: str, output_table_path: str, enable_table_writing: bool):
+    def __init__(self, model_path: str | Path, output_table_path: str | Path, enable_table_writing: bool):
         self.model = YOLO(model_path)
         self.output_table_path = output_table_path
 
@@ -38,7 +39,7 @@ class ObjectTracker(ABC):
         self.confidence_coef = float(input("Введіть коєфіцієнт впевненості моделі (напр. 0.25):\n"))
 
     @staticmethod
-    def _ensure_parent_dir(path: str):
+    def _ensure_parent_dir(path: str | Path):
         parent_dir = os.path.dirname(path)
         if parent_dir:
             os.makedirs(parent_dir, exist_ok=True)
@@ -89,7 +90,7 @@ class ObjectTracker(ABC):
         return curr_object_ids
 
 class FrameSeriesObjectTracker(ObjectTracker):
-    def __init__(self, model_path: str, output_video_path: str, output_table_path: str, enable_video_writing: bool, enable_table_writing: bool):
+    def __init__(self, model_path: str | Path, output_video_path: str | Path, output_table_path: str | Path, enable_video_writing: bool, enable_table_writing: bool):
         super().__init__(model_path, output_table_path, enable_table_writing)
         self.output_video_path = output_video_path
         self.enable_video_writing = enable_video_writing
@@ -178,13 +179,13 @@ class FrameSeriesObjectTracker(ObjectTracker):
             self._write_objects_to_excel()
 
 class VideoObjectTracker(FrameSeriesObjectTracker):
-    def __init__(self, model_path: str, video_path: str, output_video_path: str, output_table_path: str, enable_video_writing: bool = True, enable_table_writing: bool = True):
+    def __init__(self, model_path: str | Path, video_path: str | Path, output_video_path: str | Path, output_table_path: str | Path, enable_video_writing: bool = True, enable_table_writing: bool = True):
         super().__init__(model_path, output_video_path, output_table_path, enable_video_writing, enable_table_writing)
         self.video_path = video_path
         self.end_message = "Відео завершилось."
 
     def _open_capture(self) -> cv2.VideoCapture:
-        return cv2.VideoCapture(self.video_path)
+        return cv2.VideoCapture(str(self.video_path))
 
     def _get_frame_size(self, cap: cv2.VideoCapture) -> tuple:
         return int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -196,7 +197,7 @@ class VideoObjectTracker(FrameSeriesObjectTracker):
         return f"Помилка: Не вдалося відкрити відео за шляхом {self.video_path}"
 
 class StreamObjectTracker(FrameSeriesObjectTracker):
-    def __init__(self, model_path: str, webcam_index: int, output_video_path: str, output_table_path: str, enable_video_writing: bool = False, enable_table_writing: bool = False, frame_width: int = 640, frame_height: int = 480, fps: float = 30):
+    def __init__(self, model_path: str | Path, webcam_index: int, output_video_path: str | Path, output_table_path: str | Path, enable_video_writing: bool = False, enable_table_writing: bool = False, frame_width: int = 640, frame_height: int = 480, fps: float = 30):
         super().__init__(model_path, output_video_path, output_table_path, enable_video_writing, enable_table_writing)
         self.webcam_index = webcam_index
         self.end_message = "Не вдалося отримати кадр з вебкамери."
@@ -220,14 +221,14 @@ class StreamObjectTracker(FrameSeriesObjectTracker):
         return f"Помилка: Не вдалося отримати стрим за вебкамерою ID: {self.webcam_index}"
 
 class ImageObjectTracker(ObjectTracker):
-    def __init__(self, model_path: str, image_path: str, output_image_path: str, output_table_path: str = "", enable_table_writing: bool = False):
+    def __init__(self, model_path: str | Path, image_path: str | Path, output_image_path: str | Path, output_table_path: str | Path = "", enable_table_writing: bool = False):
         super().__init__(model_path, output_table_path, enable_table_writing)
         self.image_path = image_path
         self.output_image_path = output_image_path
         self.window_name = "Result (Press any key or close the window to exit)"
 
     def run(self):
-        image = cv2.imread(self.image_path)
+        image = cv2.imread(str(self.image_path))
         if image is None:
             print(f"Помилка: Не вдалося відкрити зображення за шляхом {self.image_path}")
             return
@@ -243,7 +244,7 @@ class ImageObjectTracker(ObjectTracker):
         self._process_predictions(annotated_image, 0, results, visualizer)
 
         self._ensure_parent_dir(self.output_image_path)
-        cv2.imwrite(self.output_image_path, annotated_image)
+        cv2.imwrite(str(self.output_image_path), annotated_image)
         if self.enable_table_writing:
             self._write_objects_to_excel()
 

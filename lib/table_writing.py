@@ -1,6 +1,7 @@
 import pandas as pd
+from pathlib import Path
 
-def write_objects_to_excel(filepath : str, objects : dict, class_names):
+def write_objects_to_excel(filepath : str | Path, objects : dict, class_names):
     with pd.ExcelWriter(filepath, mode='w', engine='openpyxl') as writer:
         name_header = ["ID", "Class"]
         frame_header = ["Frame_ID", "X1", "Y1", "X2", "Y2"]
