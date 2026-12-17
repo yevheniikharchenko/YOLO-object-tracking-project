@@ -46,49 +46,92 @@ def positive_float(value: str) -> float:
     return number
 
 
-def build_parser() -> argparse.ArgumentParser:
-    common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--model", default="yolo11n.pt", metavar="МОДЕЛЬ",
-                        help="назва моделі з data/models або шлях до файлу моделі (за замовчуванням: %(default)s)")
-    common.add_argument("--classes", type=non_negative_int, nargs="+", metavar="ID",
-                        help="коди класів об'єктів, напр. --classes 0 2 (0 - люди, 2 - автомобілі, 24 - рюкзаки, "
-                             "39 - пляшки, 63 - ноутбуки); якщо не вказано, буде запитано під час запуску")
-    common.add_argument("--conf", type=confidence_value, metavar="ЧИСЛО",
-                        help="коефіцієнт впевненості моделі, напр. --conf 0.25; якщо не вказано, буде запитано під час запуску")
-    common.add_argument("--record", action="store_true",
-                        help="зберегти оброблене зображення або відео")
-    common.add_argument("--table", action="store_true",
-                        help="зберегти таблицю Excel з координатами об'єктів")
-    common.add_argument("--output-dir", type=Path, metavar="ДИРЕКТОРІЯ",
-                        help="директорія для результатів (за замовчуванням: data/materials/<режим>/...)")
+def add_common_arguments(parser: argparse.ArgumentParser, title: str, record_help: str, table_help: str, output_dir_help: str):
+    group = parser.add_argument_group(title)
+    group.add_argument("--model", default="yolo11n.pt", metavar="МОДЕЛЬ",
+                       help="назва моделі з data/models або шлях до файлу моделі (за замовчуванням: %(default)s)")
+    group.add_argument("--classes", type=non_negative_int, nargs="+", metavar="ID",
+                       help="коди класів об'єктів, напр. --classes 0 2 (0 - люди, 2 - автомобілі, 24 - рюкзаки, "
+                            "39 - пляшки, 63 - ноутбуки); якщо не вказано, буде запитано під час запуску")
+    group.add_argument("--conf", type=confidence_value, metavar="ЧИСЛО",
+                       help="коефіцієнт впевненості моделі від 0 до 1, напр. --conf 0.25; якщо не вказано, "
+                            "буде запитано під час запуску")
+    group.add_argument("--record", action="store_true", help=record_help)
+    group.add_argument("--table", action="store_true", help=table_help)
+    group.add_argument("--output-dir", type=Path, metavar="ДИРЕКТОРІЯ", help=output_dir_help)
 
+
+def build_common_arguments_help() -> str:
+    help_parser = argparse.ArgumentParser(prog="yolo-track", usage=argparse.SUPPRESS, add_help=False)
+    add_common_arguments(
+        help_parser,
+        title="спільні параметри всіх режимів (вказуються після режиму)",
+        record_help="зберегти оброблене зображення або відео",
+        table_help="зберегти таблицю Excel з координатами об'єктів",
+        output_dir_help="директорія для результатів (за замовчуванням: data/materials/<режим>/...)",
+    )
+    return (help_parser.format_help().strip() + "\n\n"
+            "За замовчуванням результат лише показується у вікні, нічого не записується.\n"
+            "Особливості параметрів для кожного режиму: yolo-track РЕЖИМ --help")
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="yolo-track",
-        description="Детекція та трекінг об'єктів за допомогою YOLO. За замовчуванням результат лише показується "
-                    "у вікні; запис вмикається прапорцями --record і --table.",
+        usage="yolo-track [-h] РЕЖИМ [параметри]",
+        description="Детекція та трекінг об'єктів за допомогою YOLO.",
+        epilog=build_common_arguments_help(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    subparsers = parser.add_subparsers(dest="mode", required=True, metavar="РЕЖИМ")
+    subparsers = parser.add_subparsers(dest="mode", required=True, metavar="РЕЖИМ", prog="yolo-track")
 
-    image_parser = subparsers.add_parser("image", parents=[common], help="обробка одиничного зображення",
-                                         description="Обробка одиничного зображення.")
+    image_parser = subparsers.add_parser(
+        "image", help="обробка одиничного зображення",
+        description="Обробка одиничного зображення. За замовчуванням результат лише показується у вікні.")
     image_parser.add_argument("image", metavar="ЗОБРАЖЕННЯ",
                               help="шлях до зображення або назва файлу з data/materials/single_image")
+    add_common_arguments(
+        image_parser,
+        title="спільні параметри",
+        record_help="зберегти оброблене зображення як result_<назва>.<розширення>",
+        table_help="зберегти таблицю Excel з координатами об'єктів як result_table_<назва>.xlsx",
+        output_dir_help="директорія для результатів (за замовчуванням: data/materials/single_image)",
+    )
 
-    video_parser = subparsers.add_parser("video", parents=[common], help="обробка відеофайлу",
-                                         description="Обробка відеофайлу.")
+    video_parser = subparsers.add_parser(
+        "video", help="обробка відеофайлу",
+        description="Обробка відеофайлу. За замовчуванням результат лише показується у вікні.")
     video_parser.add_argument("video", metavar="ВІДЕО",
                               help="шлях до відео або назва файлу з data/materials/local_video")
+    add_common_arguments(
+        video_parser,
+        title="спільні параметри",
+        record_help="зберегти оброблене відео як result_<назва>.mp4",
+        table_help="зберегти таблицю Excel з координатами об'єктів на кожному кадрі як result_table_<назва>.xlsx",
+        output_dir_help="директорія для результатів (за замовчуванням: data/materials/local_video/<назва>)",
+    )
 
-    stream_parser = subparsers.add_parser("stream", parents=[common], help="обробка потоку з вебкамери",
-                                          description="Обробка потоку з вебкамери.")
-    stream_parser.add_argument("--camera", type=non_negative_int, default=0, metavar="ІНДЕКС",
-                               help="індекс вебкамери (за замовчуванням: %(default)s)")
-    stream_parser.add_argument("--width", type=positive_int, default=640, metavar="ШИРИНА",
-                               help="ширина кадру (за замовчуванням: %(default)s)")
-    stream_parser.add_argument("--height", type=positive_int, default=480, metavar="ВИСОТА",
-                               help="висота кадру (за замовчуванням: %(default)s)")
-    stream_parser.add_argument("--fps", type=positive_float, default=30, metavar="FPS",
-                               help="частота кадрів записаного відео (за замовчуванням: %(default)s)")
+    stream_parser = subparsers.add_parser(
+        "stream", help="обробка потоку з вебкамери",
+        description="Обробка потоку з вебкамери. За замовчуванням результат лише показується у вікні.")
+    add_common_arguments(
+        stream_parser,
+        title="спільні параметри",
+        record_help="записати оброблений потік у відео result_stream_<дата_час>.mp4 з частотою кадрів --fps",
+        table_help="зберегти таблицю Excel з координатами об'єктів на кожному кадрі "
+                   "як result_table_stream_<дата_час>.xlsx",
+        output_dir_help="директорія для результатів "
+                        "(за замовчуванням: data/materials/stream_video/stream_<дата_час>)",
+    )
+    camera_group = stream_parser.add_argument_group("параметри вебкамери")
+    camera_group.add_argument("--camera", type=non_negative_int, default=0, metavar="ІНДЕКС",
+                              help="індекс вебкамери (за замовчуванням: %(default)s)")
+    camera_group.add_argument("--width", type=positive_int, default=640, metavar="ШИРИНА",
+                              help="ширина кадру (за замовчуванням: %(default)s)")
+    camera_group.add_argument("--height", type=positive_int, default=480, metavar="ВИСОТА",
+                              help="висота кадру (за замовчуванням: %(default)s)")
+    camera_group.add_argument("--fps", type=positive_float, default=30, metavar="FPS",
+                              help="частота кадрів записаного відео (за замовчуванням: %(default)s)")
 
     return parser
 

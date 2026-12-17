@@ -113,6 +113,8 @@ yolo-track video --help
 
 Якщо `--classes` або `--conf` не вказано, програма запитає їх під час запуску.
 
+Параметри вказуються після режиму: `yolo-track video marathon_video.mp4 --record`, а не `yolo-track --record video ...`. Загальна довідка `yolo-track --help` описує спільні параметри, а довідка режиму, наприклад `yolo-track video --help`, уточнює, що саме і куди записується в цьому режимі.
+
 Лише для `stream`:
 
 | Параметр | Опис |
