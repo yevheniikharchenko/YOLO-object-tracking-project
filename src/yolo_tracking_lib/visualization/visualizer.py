@@ -49,5 +49,17 @@ class Visualizer:
         cv2.rectangle(frame, bg_top_left, bg_bottom_right, bg_color, -1)
         cv2.putText(frame, label, text_org, self.font, self.font_scale, text_color, self.thickness)
 
+    def draw_pair_distance(self, frame, point_a, point_b, label, line_color=(255, 255, 255),
+                           bg_color=(0, 0, 0), text_color=(255, 255, 255)):
+        cv2.line(frame, point_a, point_b, line_color, thickness=self.thickness, lineType=cv2.LINE_AA)
+
+        (w, h), _ = cv2.getTextSize(label, self.font, self.font_scale, self.thickness)
+        center_x, center_y = (point_a[0] + point_b[0]) // 2, (point_a[1] + point_b[1]) // 2
+        top_left = (center_x - w // 2 - self.pad // 2, center_y - h // 2 - self.pad // 2)
+        bottom_right = (center_x + w // 2 + self.pad // 2, center_y + h // 2 + self.pad // 2)
+        cv2.rectangle(frame, top_left, bottom_right, bg_color, -1)
+        cv2.putText(frame, label, (center_x - w // 2, center_y + h // 2), self.font, self.font_scale,
+                    text_color, self.thickness)
+
     def draw_trajectory(self, frame, points, color):
         cv2.polylines(frame, [points], isClosed=False, color=color, thickness=self.thickness, lineType=cv2.LINE_AA)
