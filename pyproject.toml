@@ -20,3 +20,4 @@ dependencies = [
 
 [tool.setuptools]
 packages = ["yolo_tracking_lib"]
+package-dir = {"" = "src"}
