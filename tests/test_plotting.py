@@ -40,6 +40,10 @@ def pair(id_a, id_b, distance, unreliable=False):
     return PairDistance(id_a, 0, id_b, 0, distance, distance, unreliable)
 
 
+def minor_ticks(axes):
+    return getattr(axes.xaxis.get_minor_locator(), "locs", [])
+
+
 def png_names(paths, output_dir):
     return sorted(str(path.relative_to(output_dir)) for path in paths)
 
@@ -64,12 +68,41 @@ def test_frame_ticks_follow_fps():
     figure = plotting.Figure()
     axes = figure.add_subplot()
     axis.apply(axes, 5, 61)
-    assert list(axes.xaxis.get_minor_locator().locs) == pytest.approx([10 / 30, 20 / 30, 30 / 30, 40 / 30, 50 / 30, 60 / 30])
+    assert list(minor_ticks(axes)) == pytest.approx([10 / 30, 20 / 30, 30 / 30, 40 / 30, 50 / 30, 60 / 30])
 
     axis = TimeAxis(PlotSettings(fps=60.0))
     axes = plotting.Figure().add_subplot()
     axis.apply(axes, 0, 100)
-    assert list(axes.xaxis.get_minor_locator().locs) == pytest.approx([0, 20 / 60, 40 / 60, 60 / 60, 80 / 60, 100 / 60])
+    assert list(minor_ticks(axes)) == pytest.approx([0, 20 / 60, 40 / 60, 60 / 60, 80 / 60, 100 / 60])
+
+
+def test_frame_ticks_are_labeled():
+    axes = plotting.Figure().add_subplot()
+    TimeAxis(PlotSettings(fps=30.0)).apply(axes, 0, 300)
+    assert axes.get_xlabel() == "Час, с (насічки - кожен 10-й кадр)"
+
+
+@pytest.mark.parametrize("seconds, has_ticks", [(59, True), (60, True), (61, False), (600, False)])
+def test_no_frame_ticks_for_videos_longer_than_a_minute(seconds, has_ticks):
+    frame_times = {frame_id: frame_id / 30 for frame_id in range(seconds * 30 + 1)}
+    axes = plotting.Figure().add_subplot()
+    axes.set_xlabel("Час, с")
+    TimeAxis(PlotSettings(fps=30.0, frame_times=frame_times)).apply(axes, 0, 300)
+    assert bool(len(minor_ticks(axes))) == has_ticks
+    assert ("насічки" in axes.get_xlabel()) == has_ticks
+
+
+def test_video_duration_decides_even_for_short_tracks():
+    frame_times = {frame_id: frame_id / 30 for frame_id in range(0, 90 * 30)}
+    axes = plotting.Figure().add_subplot()
+    TimeAxis(PlotSettings(fps=30.0, frame_times=frame_times)).apply(axes, 100, 160)
+    assert len(minor_ticks(axes)) == 0
+
+
+def test_duration_from_plotted_range_without_frame_times():
+    axes = plotting.Figure().add_subplot()
+    TimeAxis(PlotSettings(fps=30.0)).apply(axes, 0, 61 * 30)
+    assert len(minor_ticks(axes)) == 0
 
 
 def test_frame_ticks_use_real_frame_times():

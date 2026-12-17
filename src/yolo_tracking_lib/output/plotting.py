@@ -16,6 +16,7 @@ SECONDARY_TEXT_COLOR = "#666666"
 GRID_COLOR = "#e6e6e6"
 MAX_OVERVIEW_SERIES = len(SERIES_COLORS)
 MIN_DETAIL_SECONDS = 1.0
+MAX_FRAME_TICKS_DURATION = 60.0
 DEFAULT_FPS = 30.0
 FIGURE_SIZE = (12, 5)
 DPI = 150
@@ -113,12 +114,12 @@ class TimeAxis:
             self._known_times = np.array([time for _, time in known], dtype=float)
         else:
             self._known_frames = None
+        times = list(self.frame_times.values())
+        self.duration = max(times) - min(times) if len(times) >= 2 else None
 
     @property
     def label(self) -> str:
-        if self.in_seconds:
-            return f"Час, с (насічки - кожен {frame_tick_step(self.fps)}-й кадр)"
-        return "Кадр"
+        return "Час, с" if self.in_seconds else "Кадр"
 
     @property
     def min_detail_frames(self) -> float:
@@ -140,10 +141,17 @@ class TimeAxis:
     def apply(self, axes, first_frame: int, last_frame: int):
         if not self.in_seconds:
             return
+        duration = self.duration
+        if duration is None:
+            first_time, last_time = self.to_axis([first_frame, last_frame])
+            duration = last_time - first_time
+        if duration > MAX_FRAME_TICKS_DURATION:
+            return
         step = frame_tick_step(self.fps)
         ticks = np.arange(-(-first_frame // step) * step, last_frame + 1, step)
         axes.set_xticks(self.to_axis(ticks), minor=True)
         axes.tick_params(axis="x", which="minor", length=3, width=0.6, color=SECONDARY_TEXT_COLOR)
+        axes.set_xlabel(f"{self.label} (насічки - кожен {step}-й кадр)", color=SECONDARY_TEXT_COLOR)
 
 
 def _with_gaps(frame: pd.DataFrame, column: str, mask: pd.Series | None = None) -> tuple[np.ndarray, np.ndarray]:
