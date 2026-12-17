@@ -12,8 +12,6 @@ from .video_object import VideoObject
 from .table_writing import write_objects_to_excel
 
 class ObjectTracker(ABC):
-    end_message = "Відео завершилось."
-
     def __init__(self, model_path: str, output_video_path: str, output_table_path: str, enable_video_writing: bool = True, enable_table_writing: bool = True):
         self.model = YOLO(model_path)
         self.output_video_path = output_video_path
@@ -24,6 +22,7 @@ class ObjectTracker(ABC):
         self.confidence_coef = 0.5
         self.tail_length = 50
         self.window_name = "Video tracking (Press Esc or Q to exit)"
+        self.end_message = "<end_message>"
         self.enable_video_writing = enable_video_writing
         self.enable_table_writing = enable_table_writing
 
@@ -165,6 +164,7 @@ class VideoObjectTracker(ObjectTracker):
     def __init__(self, model_path: str, video_path: str, output_video_path: str, output_table_path: str, enable_video_writing: bool = True, enable_table_writing: bool = True):
         super().__init__(model_path, output_video_path, output_table_path, enable_video_writing, enable_table_writing)
         self.video_path = video_path
+        self.end_message = "Відео завершилось."
 
     def _open_capture(self) -> cv2.VideoCapture:
         return cv2.VideoCapture(self.video_path)
@@ -179,11 +179,10 @@ class VideoObjectTracker(ObjectTracker):
         return f"Помилка: Не вдалося відкрити відео за шляхом {self.video_path}"
 
 class StreamObjectTracker(ObjectTracker):
-    end_message = "Не вдалося отримати кадр з вебкамери."
-
     def __init__(self, model_path: str, webcam_index: int, output_video_path: str, output_table_path: str, enable_video_writing: bool = False, enable_table_writing: bool = False, frame_width: int = 640, frame_height: int = 480, fps: float = 30):
         super().__init__(model_path, output_video_path, output_table_path, enable_video_writing, enable_table_writing)
         self.webcam_index = webcam_index
+        self.end_message = "Не вдалося отримати кадр з вебкамери."
         self.frame_width = frame_width
         self.frame_height = frame_height
         self.fps = fps
