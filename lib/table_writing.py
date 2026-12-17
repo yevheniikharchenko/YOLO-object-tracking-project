@@ -1,5 +1,4 @@
 import pandas as pd
-from ultralytics import YOLO
 
 def write_objects_to_excel(filepath : str, objects : dict, class_names):
     with pd.ExcelWriter(filepath, mode='w', engine='openpyxl') as writer:

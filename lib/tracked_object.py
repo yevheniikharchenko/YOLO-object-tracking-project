@@ -1,11 +1,11 @@
-from color_generator import ColorPairGenerator
+from .color_generator import ColorPairGenerator
 
 class FramePosition:
     def __init__(self, frame_id : int, x1 : int, y1 : int, x2 : int, y2 : int):
         self.frame_id = frame_id
         self.rectangle = (x1, y1, x2, y2)
 
-class VideoObject:
+class TrackedObject:
     def __init__(self, obj_id: int, class_id: int, color_pair: tuple = None):
         self.track_id = obj_id
         self.class_id = class_id
