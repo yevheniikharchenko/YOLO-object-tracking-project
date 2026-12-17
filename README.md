@@ -13,8 +13,10 @@ yolo-object-tracking-project/
 │       ├── tracking/           трекери та об'єкти, що відстежуються
 │       ├── visualization/      малювання рамок, підписів і траєкторій, кольори
 │       ├── output/             запис відео та таблиць Excel
+│       ├── distance/           розрахунок відстаней: згладжування значень у часі
 │       ├── cli.py              команда yolo-track
 │       └── paths.py            шляхи до даних проєкту
+├── tests/                      автоматичні тести (pytest)
 ├── data/
 │   ├── models/                 моделі YOLO (yolo11n.pt, yolo11m.pt, yolo26n.pt)
 │   └── materials/              вхідні файли та результати, окремо для кожного режиму
@@ -159,6 +161,22 @@ yolo-track stream --camera 1 --width 1280 --height 720 --record --output-dir rec
 - Зображення: `data/materials/single_image/result_<назва>.jpg` і `result_table_<назва>.xlsx`.
 - Відеофайл: `data/materials/local_video/<назва_відео>/result_<назва_відео>.mp4` і `result_table_<назва_відео>.xlsx`.
 - Вебкамера: `data/materials/stream_video/stream_<дата_час>/`.
+
+## Розробка та тести
+
+Для розробки встановіть проєкт разом з інструментами для тестування:
+
+```bash
+pip install -e ".[dev]"
+```
+
+Запуск тестів у корені проєкту:
+
+```bash
+pytest
+```
+
+Тести лежать у директорії `tests/` і перевіряють логіку, що не потребує моделі, вікон чи вебкамери.
 
 ## Версії
 
