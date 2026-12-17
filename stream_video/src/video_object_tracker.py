@@ -3,6 +3,7 @@ import cv2
 from ultralytics import YOLO
 import tkinter as tk
 import re
+import os
 
 from visualizer import Visualizer
 from async_video_writer import AsyncVideoWriter
@@ -216,16 +217,25 @@ class StreamObjectTracker:
 
         scale_factor = min(self.screen_width / video_width, self.screen_height / video_height) / 1.5
         video_visualizer = Visualizer.from_frame_size(video_width, video_height)
+        # Створюємо папки для результатів лише тоді, коли щось буде записано
+        if self.enable_video_writing:
+            os.makedirs(os.path.dirname(self.output_video_path), exist_ok=True)
+        if self.enable_table_writing:
+            os.makedirs(os.path.dirname(self.output_table_path), exist_ok=True)
+
         if self.enable_video_writing:
             async_writer = AsyncVideoWriter(self.output_video_path, fps=self.fps)
 
+        # Для вебкамери CAP_PROP_POS_FRAMES не підтримується (повертає 0 або -1),
+        # тому номер кадру рахуємо самостійно
+        frame_id = -1
         while cap.isOpened():
-            frame_id = int(cap.get(cv2.CAP_PROP_POS_FRAMES))
             ret, frame = cap.read()
 
             if not ret:
-                print("Відео завершилось.")
+                print("Не вдалося отримати кадр з вебкамери.")
                 break
+            frame_id += 1
 
             results = self.model.track(
                 source=frame,

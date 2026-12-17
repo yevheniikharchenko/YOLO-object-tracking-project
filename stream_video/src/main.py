@@ -6,7 +6,7 @@ def main():
     model_dir_path = "../models/"
     model_path = model_dir_path + model_name
 
-    now_str = datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
+    now_str = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     video_name = "stream_" + now_str
     output_video_format = ".mp4"
     table_format = ".xlsx"
