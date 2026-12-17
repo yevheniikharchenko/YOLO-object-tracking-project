@@ -7,17 +7,21 @@ University project of object detection using YOLO (ultralytics) lib.
 
 ```
 yolo-object-tracking-project/
-├── pyproject.toml          опис проєкту та залежностей
-├── models/                 моделі YOLO (yolo11n.pt, yolo11m.pt, yolo26n.pt)
-├── yolo_tracking_lib/      спільна бібліотека: трекери, візуалізація, запис результатів
-├── single_image/           обробка одиничного зображення
-│   ├── materials/          вхідні зображення та результати
-│   └── src/main.py
-├── local_video/            обробка відеофайлу
-│   ├── materials/          вхідні відео та результати
-│   └── src/main.py
-└── stream_video/           обробка потоку з вебкамери
-    └── src/main.py
+├── pyproject.toml              опис проєкту та залежностей
+├── src/
+│   └── yolo_tracking_lib/      спільна бібліотека: трекери, візуалізація, запис результатів
+├── apps/                       програми для кожного режиму роботи
+│   ├── single_image/main.py    обробка одиничного зображення
+│   ├── local_video/main.py     обробка відеофайлу
+│   └── stream_video/main.py    обробка потоку з вебкамери
+├── data/
+│   ├── models/                 моделі YOLO (yolo11n.pt, yolo11m.pt, yolo26n.pt)
+│   └── materials/              вхідні файли та результати, окремо для кожного режиму
+│       ├── single_image/
+│       ├── local_video/
+│       └── stream_video/       створюється під час запису з вебкамери
+└── docs/
+    └── testnotes/              нотатки з порівняння моделей на тестових зображеннях
 ```
 
 ## Вимоги
@@ -51,9 +55,9 @@ yolo-object-tracking-project/
    pip install -e .
    ```
 
-Команда встановлює всі залежності з `pyproject.toml` (ultralytics, OpenCV, pandas тощо) і робить пакет `yolo_tracking_lib` доступним для імпорту. Код при цьому не копіюється: середовище посилається на папку проєкту, тож зміни в коді діють одразу, без повторного встановлення.
+Команда встановлює всі залежності з `pyproject.toml` (ultralytics, OpenCV, pandas тощо) і робить пакет `yolo_tracking_lib` з папки `src/` доступним для імпорту. Код при цьому не копіюється: середовище посилається на папку проєкту, тож зміни в коді діють одразу, без повторного встановлення.
 
-Встановлення потрібно виконати один раз для кожного нового середовища. Без нього запуск завершиться помилкою `ModuleNotFoundError: No module named 'yolo_tracking_lib'`.
+Встановлення потрібно виконати один раз для кожного нового середовища, а також повторити, якщо змінилося розташування пакета або вміст `pyproject.toml`. Без нього запуск завершиться помилкою `ModuleNotFoundError: No module named 'yolo_tracking_lib'`.
 
 Видалити проєкт із середовища:
 
@@ -68,22 +72,22 @@ pip uninstall yolo_object_tracking
 Одиничне зображення:
 
 ```bash
-python single_image/src/main.py
+python apps/single_image/main.py
 ```
 
 Відеофайл:
 
 ```bash
-python local_video/src/main.py
+python apps/local_video/main.py
 ```
 
 Вебкамера:
 
 ```bash
-python stream_video/src/main.py
+python apps/stream_video/main.py
 ```
 
-Після запуску програма запитує коди класів об'єктів (наприклад, `0` - люди, `2` - автомобілі) та коефіцієнт впевненості моделі. Назва вхідного зображення чи відео та модель задаються у відповідному `main.py`.
+Після запуску програма запитує коди класів об'єктів (наприклад, `0` - люди, `2` - автомобілі) та коефіцієнт впевненості моделі. Назва вхідного зображення чи відео та модель задаються у відповідному `apps/<режим>/main.py`.
 
 ## Керування вікном
 
@@ -92,6 +96,6 @@ python stream_video/src/main.py
 
 ## Результати
 
-- Зображення: `single_image/materials/result_<назва>.jpg`.
-- Відеофайл: оброблене відео та таблиця Excel з координатами об'єктів у `local_video/materials/<назва_відео>/`.
-- Вебкамера: за замовчуванням нічого не записує. Щоб записати відео й таблицю, передайте `enable_video_writing=True` та `enable_table_writing=True` у `StreamObjectTracker` у `stream_video/src/main.py`; результати зберігаються в `stream_video/materials/stream_<дата_час>/`.
+- Зображення: `data/materials/single_image/result_<назва>.jpg`.
+- Відеофайл: оброблене відео та таблиця Excel з координатами об'єктів у `data/materials/local_video/<назва_відео>/`.
+- Вебкамера: за замовчуванням нічого не записує. Щоб записати відео й таблицю, передайте `enable_video_writing=True` та `enable_table_writing=True` у `StreamObjectTracker` у `apps/stream_video/main.py`; результати зберігаються в `data/materials/stream_video/stream_<дата_час>/`.

@@ -1,10 +1,8 @@
-from pathlib import Path
-
 from yolo_tracking_lib.object_tracker import StreamObjectTracker
-from yolo_tracking_lib.paths import MODELS_DIR
+from yolo_tracking_lib.paths import MODELS_DIR, MATERIALS_DIR
 from datetime import datetime
 
-MATERIALS_DIR = Path(__file__).resolve().parents[1] / "materials"
+APP_MATERIALS_DIR = MATERIALS_DIR / "stream_video"
 
 def main():
     model_name = "yolo11n.pt"
@@ -15,7 +13,7 @@ def main():
     output_video_format = ".mp4"
     table_format = ".xlsx"
 
-    video_dir_path = MATERIALS_DIR / video_name
+    video_dir_path = APP_MATERIALS_DIR / video_name
     webcam_index = 0
     output_video_path = video_dir_path / ("result_" + video_name + output_video_format)
     output_table_path = video_dir_path / ("result_table_" + video_name + table_format)
