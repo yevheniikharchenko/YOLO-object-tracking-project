@@ -5,7 +5,7 @@ class FramePosition:
         self.frame_id = frame_id
         self.rectangle = (x1, y1, x2, y2)
 
-class VideoObject:
+class TrackedObject:
     def __init__(self, obj_id: int, class_id: int, color_pair: tuple = None):
         self.track_id = obj_id
         self.class_id = class_id

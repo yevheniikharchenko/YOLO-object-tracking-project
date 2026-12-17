@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 
 from .visualizer import Visualizer, is_exit_requested, is_window_closed
 from .async_video_writer import AsyncVideoWriter
-from .video_object import VideoObject
+from .tracked_object import TrackedObject
 from .table_writing import write_objects_to_excel
 
 class ObjectTracker(ABC):
@@ -74,7 +74,7 @@ class ObjectTracker(ABC):
 
             for box, cls, conf, obj_id in zip(boxes, classes, confs, curr_object_ids):
                 if obj_id not in self.objects:
-                    self.objects[obj_id] = VideoObject(obj_id, cls)
+                    self.objects[obj_id] = TrackedObject(obj_id, cls)
                 curr_obj = self.objects[obj_id]
 
                 x1, y1, x2, y2 = map(int, box)
