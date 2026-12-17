@@ -1,5 +1,6 @@
 import argparse
 from datetime import datetime
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from .paths import MODELS_DIR, MATERIALS_DIR
@@ -75,14 +76,23 @@ def build_common_arguments_help() -> str:
             "Особливості параметрів для кожного режиму: yolo-track РЕЖИМ --help")
 
 
+def get_version() -> str:
+    try:
+        return version("yolo_object_tracking")
+    except PackageNotFoundError:
+        return "невідома (проєкт не встановлено через pip install -e .)"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="yolo-track",
-        usage="yolo-track [-h] РЕЖИМ [параметри]",
+        usage="yolo-track [-h] [--version] РЕЖИМ [параметри]",
         description="Детекція та трекінг об'єктів за допомогою YOLO.",
         epilog=build_common_arguments_help(),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {get_version()}",
+                        help="показати версію та завершити роботу")
     subparsers = parser.add_subparsers(dest="mode", required=True, metavar="РЕЖИМ", prog="yolo-track")
 
     image_parser = subparsers.add_parser(
