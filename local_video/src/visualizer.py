@@ -1,5 +1,22 @@
 import cv2
 
+EXIT_KEYS = (27, ord('q'), ord('Q'))
+
+
+def is_exit_requested(window_name: str, delay: int = 1) -> bool:
+    key = cv2.waitKey(delay) & 0xFF
+    if key in EXIT_KEYS:
+        return True
+    return is_window_closed(window_name)
+
+
+def is_window_closed(window_name: str) -> bool:
+    try:
+        return cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1
+    except cv2.error:
+        return True
+
+
 class Visualizer:
     def __init__(self, font=cv2.FONT_HERSHEY_SIMPLEX, font_scale=1.0, thickness=2, pad=10):
         self.font = font
@@ -9,8 +26,6 @@ class Visualizer:
 
     @classmethod
     def from_frame_size(cls, frame_width: int, frame_height: int, font=cv2.FONT_HERSHEY_SIMPLEX):
-        # Масштаб тексту пропорційний розміру кадру, але не менший за 0.5:
-        # інакше для малих кадрів (напр. вебкамера 640x480) він стає 0 і підписи зникають.
         font_scale = max(max(frame_width, frame_height) / 2000.0, 0.5)
         thickness = max(int(font_scale * 2), 2)
         pad = max(int(font_scale * 10), 5)

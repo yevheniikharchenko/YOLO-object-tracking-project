@@ -1,5 +1,22 @@
 import cv2
 
+EXIT_KEYS = (27, ord('q'), ord('Q'))
+
+
+def is_exit_requested(window_name: str, delay: int = 1) -> bool:
+    key = cv2.waitKey(delay) & 0xFF
+    if key in EXIT_KEYS:
+        return True
+    return is_window_closed(window_name)
+
+
+def is_window_closed(window_name: str) -> bool:
+    try:
+        return cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1
+    except cv2.error:
+        return True
+
+
 class Visualizer:
     def __init__(self, font=cv2.FONT_HERSHEY_SIMPLEX, font_scale=1.0, thickness=2, pad=10):
         self.font = font

@@ -116,12 +116,18 @@ def main():
 
     resized_image = cv2.resize(annotated_image, None, fx=scale_factor, fy=scale_factor, interpolation=cv2.INTER_AREA)
 
-    cv2.namedWindow("result", cv2.WINDOW_AUTOSIZE)
+    window_name = "Result (Press any key or close the window to exit)"
+    cv2.namedWindow(window_name, cv2.WINDOW_AUTOSIZE)
 
     cv2.imwrite("../materials/result_" + image_name, resized_image)
-    cv2.imshow("result", resized_image)
+    cv2.imshow(window_name, resized_image)
 
-    cv2.waitKey(0)
+    while cv2.waitKey(100) == -1:
+        try:
+            if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
+                break
+        except cv2.error:
+            break
     cv2.destroyAllWindows()
 
 if __name__ == "__main__":

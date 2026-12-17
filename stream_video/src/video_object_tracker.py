@@ -5,7 +5,7 @@ import tkinter as tk
 import re
 import os
 
-from visualizer import Visualizer
+from visualizer import Visualizer, is_exit_requested
 from async_video_writer import AsyncVideoWriter
 from video_object import VideoObject
 from table_writing import write_objects_to_excel
@@ -21,6 +21,7 @@ class VideoObjectTracker:
         self.object_classes = []
         self.confidence_coef = 0.5
         self.tail_length = 50
+        self.window_name = "Video tracking (Press Esc or Q to exit)"
 
         root = tk.Tk()
         self.screen_width = root.winfo_screenwidth()
@@ -53,7 +54,6 @@ class VideoObjectTracker:
                 x1, y1, x2, y2 = map(int, box)
                 curr_obj.append_position(frame_id, x1, y1, x2, y2)
 
-                # Візуалізація об'єкта
                 class_name = self.model.names[cls]
                 label = f"{obj_id} {class_name} {conf:.2f}"
 
@@ -123,8 +123,8 @@ class VideoObjectTracker:
             async_writer.write(rgb_frame)
 
             preview_frame = cv2.resize(annotated_frame, None, fx=scale_factor, fy=scale_factor, interpolation=cv2.INTER_AREA)
-            cv2.imshow("Video tracking (Press Q to exit)", preview_frame)
-            if cv2.waitKey(1) & 0xFF == ord('q'):
+            cv2.imshow(self.window_name, preview_frame)
+            if is_exit_requested(self.window_name):
                 print("Користувач перервав роботу.")
                 break
 
@@ -145,6 +145,7 @@ class StreamObjectTracker:
         self.object_classes = []
         self.confidence_coef = 0.5
         self.tail_length = 50
+        self.window_name = "Video tracking (Press Esc or Q to exit)"
         self.enable_video_writing = enable_video_writing
         self.enable_table_writing = enable_table_writing
 
@@ -217,7 +218,6 @@ class StreamObjectTracker:
 
         scale_factor = min(self.screen_width / video_width, self.screen_height / video_height) / 1.5
         video_visualizer = Visualizer.from_frame_size(video_width, video_height)
-        # Створюємо папки для результатів лише тоді, коли щось буде записано
         if self.enable_video_writing:
             os.makedirs(os.path.dirname(self.output_video_path), exist_ok=True)
         if self.enable_table_writing:
@@ -226,8 +226,6 @@ class StreamObjectTracker:
         if self.enable_video_writing:
             async_writer = AsyncVideoWriter(self.output_video_path, fps=self.fps)
 
-        # Для вебкамери CAP_PROP_POS_FRAMES не підтримується (повертає 0 або -1),
-        # тому номер кадру рахуємо самостійно
         frame_id = -1
         while cap.isOpened():
             ret, frame = cap.read()
@@ -257,8 +255,8 @@ class StreamObjectTracker:
                 async_writer.write(rgb_frame)
 
             preview_frame = cv2.resize(annotated_frame, None, fx=scale_factor, fy=scale_factor, interpolation=cv2.INTER_AREA)
-            cv2.imshow("Video tracking (Press Q to exit)", preview_frame)
-            if cv2.waitKey(1) & 0xFF == ord('q'):
+            cv2.imshow(self.window_name, preview_frame)
+            if is_exit_requested(self.window_name):
                 print("Користувач перервав роботу.")
                 break
 

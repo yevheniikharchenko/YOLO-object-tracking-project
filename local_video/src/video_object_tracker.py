@@ -4,7 +4,7 @@ from ultralytics import YOLO
 import tkinter as tk
 import re
 
-from visualizer import Visualizer
+from visualizer import Visualizer, is_exit_requested
 from async_video_writer import AsyncVideoWriter
 from video_object import VideoObject
 from table_writing import write_objects_to_excel
@@ -20,6 +20,7 @@ class VideoObjectTracker:
         self.object_classes = []
         self.confidence_coef = 0.5
         self.tail_length = 50
+        self.window_name = "Video tracking (Press Esc or Q to exit)"
 
         root = tk.Tk()
         self.screen_width = root.winfo_screenwidth()
@@ -117,8 +118,8 @@ class VideoObjectTracker:
             async_writer.write(rgb_frame)
 
             preview_frame = cv2.resize(annotated_frame, None, fx=scale_factor, fy=scale_factor, interpolation=cv2.INTER_AREA)
-            cv2.imshow("Video tracking (Press Q to exit)", preview_frame)
-            if cv2.waitKey(1) & 0xFF == ord('q'):
+            cv2.imshow(self.window_name, preview_frame)
+            if is_exit_requested(self.window_name):
                 print("Користувач перервав роботу.")
                 break
 
