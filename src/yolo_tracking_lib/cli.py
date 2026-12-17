@@ -58,6 +58,7 @@ def fov_value(value: str) -> float:
 
 
 SMOOTHING_METHODS = ("kalman", "exponential", "moving-average", "none")
+PAIR_MODES = ("nearest", "all")
 
 
 def add_distance_arguments(parser: argparse.ArgumentParser):
@@ -74,6 +75,15 @@ def add_distance_arguments(parser: argparse.ArgumentParser):
                             "назва файлу з data або шлях до файлу")
     group.add_argument("--smoothing", choices=SMOOTHING_METHODS, default="kalman",
                        help="метод згладжування відстаней у часі: %(choices)s (за замовчуванням: %(default)s)")
+    group.add_argument("--pairs", choices=PAIR_MODES,
+                       help="рахувати відстані між об'єктами в площині підлоги та показувати для кожного об'єкта "
+                            "лише найближчого сусіда (nearest) або всі пари (all); у таблицю записуються всі пари, "
+                            "що пройшли фільтри")
+    group.add_argument("--pair-classes", type=non_negative_int, nargs="+", metavar="ID",
+                       help="рахувати відстані лише між об'єктами цих класів, напр. --pair-classes 0 "
+                            "(за замовчуванням: усі відстежувані класи)")
+    group.add_argument("--max-pair-distance", type=positive_float, metavar="МЕТРИ",
+                       help="враховувати лише пари, ближчі за цю відстань, напр. --max-pair-distance 2")
 
 
 def add_common_arguments(parser: argparse.ArgumentParser, title: str, record_help: str, table_help: str, output_dir_help: str):
@@ -104,6 +114,8 @@ def build_common_arguments_help() -> str:
     return (help_parser.format_help().strip() + "\n\n"
             "Якщо задано параметри камери, біля кожного об'єкта показується відстань до нього в метрах,\n"
             "а в таблицю Excel додаються координати й відстані.\n"
+            "З параметром --pairs також показуються відстані між об'єктами, а в таблицю додаються аркуші\n"
+            "Pairs (відстані між парами на кожному кадрі) і Pairs_summary (підсумок для кожної пари).\n"
             "За замовчуванням результат лише показується у вікні, нічого не записується.\n"
             "Особливості параметрів для кожного режиму: yolo-track РЕЖИМ --help")
 
@@ -223,12 +235,30 @@ def create_distance_meter(parser: argparse.ArgumentParser, args: argparse.Namesp
     return ObjectDistanceMeter(camera_config, object_sizes, create_smoother(args.smoothing))
 
 
+def create_pair_settings(parser: argparse.ArgumentParser, args: argparse.Namespace, distance_meter):
+    if args.pairs is None:
+        if args.pair_classes is not None or args.max_pair_distance is not None:
+            parser.error("--pair-classes і --max-pair-distance потребують параметра --pairs")
+        return None
+    if distance_meter is None:
+        parser.error("--pairs потребує параметрів камери: --camera-config або --fov")
+    if args.pair_classes is not None and args.classes is not None:
+        untracked = sorted(set(args.pair_classes) - set(args.classes))
+        if untracked:
+            parser.error(f"Класи {' '.join(map(str, untracked))} з --pair-classes не вказано в --classes")
+
+    from .distance.pairs import PairSettings
+
+    return PairSettings(args.pairs, args.pair_classes, args.max_pair_distance)
+
+
 def main(argv: list | None = None):
     parser = build_parser()
     args = parser.parse_args(argv)
 
     model_path = find_file(parser, "Модель", args.model, [Path(args.model), MODELS_DIR / args.model])
     distance_meter = create_distance_meter(parser, args)
+    pair_settings = create_pair_settings(parser, args, distance_meter)
 
     from .tracking.object_tracker import ImageObjectTracker, VideoObjectTracker, StreamObjectTracker
 
@@ -239,6 +269,7 @@ def main(argv: list | None = None):
         object_classes=args.classes,
         confidence_coef=args.conf,
         distance_meter=distance_meter,
+        pair_settings=pair_settings,
     )
 
     if args.mode == "image":
