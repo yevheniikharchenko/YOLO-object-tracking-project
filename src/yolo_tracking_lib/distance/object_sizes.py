@@ -34,7 +34,7 @@ class ObjectSize:
 
 
 DEFAULT_OBJECT_SIZES = {
-    "person": ObjectSize(height=1.70, width=0.45),
+    "person": ObjectSize(height=1.70),
     "bicycle": ObjectSize(height=1.05),
     "car": ObjectSize(height=1.50),
     "motorcycle": ObjectSize(height=1.15),

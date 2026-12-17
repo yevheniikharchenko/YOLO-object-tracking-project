@@ -78,10 +78,21 @@ def test_both_dimensions_truncated_falls_back_to_height(estimator):
     assert result.truncated
 
 
-def test_edge_margin():
-    box = (300, 5, 320, 300)
-    assert PinholeDistanceEstimator(CAMERA, SIZES, edge_margin=2).estimate("pole", box).truncated is False
-    assert PinholeDistanceEstimator(CAMERA, SIZES, edge_margin=10).estimate("pole", box).truncated is True
+def test_edge_margin_is_relative_to_frame_size():
+    box = (300, 8, 320, 300)
+    assert PinholeDistanceEstimator(CAMERA, SIZES, edge_margin=0.01).estimate("pole", box).truncated is False
+    assert PinholeDistanceEstimator(CAMERA, SIZES, edge_margin=0.02).estimate("pole", box).truncated is True
+
+
+def test_box_ending_slightly_before_edge_is_truncated(estimator):
+    assert estimator.estimate("pole", (300, 200, 320, 475)).truncated
+    assert estimator.estimate("pole", (300, 200, 320, 460)).truncated is False
+
+
+def test_zero_edge_margin_requires_touching_edge():
+    estimator = PinholeDistanceEstimator(CAMERA, SIZES, edge_margin=0)
+    assert estimator.estimate("pole", (300, 200, 320, 479)).truncated is False
+    assert estimator.estimate("pole", (300, 200, 320, 480)).truncated is True
 
 
 def test_unknown_class_returns_none(estimator):
@@ -114,6 +125,7 @@ def test_frame_size_affects_truncation(estimator):
     assert estimator.estimate("pole", box, frame_size=(320, 240)).truncated
 
 
-def test_negative_edge_margin():
+@pytest.mark.parametrize("edge_margin", [-0.01, 0.5, 2])
+def test_invalid_edge_margin(edge_margin):
     with pytest.raises(ValueError):
-        PinholeDistanceEstimator(CAMERA, SIZES, edge_margin=-1)
+        PinholeDistanceEstimator(CAMERA, SIZES, edge_margin=edge_margin)

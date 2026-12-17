@@ -15,9 +15,9 @@ class DistanceMeasurement:
 
 class ObjectDistanceMeter:
     def __init__(self, camera_config: Mapping, object_sizes: ObjectSizes | None = None,
-                 smoother: Smoother | None = None, edge_margin: float = 2):
-        if edge_margin < 0:
-            raise ValueError("edge_margin не може бути від'ємним")
+                 smoother: Smoother | None = None, edge_margin: float = 0.02):
+        if not 0 <= edge_margin < 0.5:
+            raise ValueError("edge_margin має бути часткою розміру кадру в межах від 0 до 0.5 (не включно)")
         self.camera_config = dict(camera_config)
         self.object_sizes = object_sizes if object_sizes is not None else ObjectSizes()
         self.smoother = smoother

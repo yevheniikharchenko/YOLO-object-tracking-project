@@ -16,9 +16,9 @@ class DistanceEstimate:
 
 
 class PinholeDistanceEstimator:
-    def __init__(self, camera: CameraIntrinsics, object_sizes: ObjectSizes | None = None, edge_margin: float = 2):
-        if edge_margin < 0:
-            raise ValueError("edge_margin не може бути від'ємним")
+    def __init__(self, camera: CameraIntrinsics, object_sizes: ObjectSizes | None = None, edge_margin: float = 0.02):
+        if not 0 <= edge_margin < 0.5:
+            raise ValueError("edge_margin має бути часткою розміру кадру в межах від 0 до 0.5 (не включно)")
         self.camera = camera
         self.object_sizes = object_sizes if object_sizes is not None else ObjectSizes()
         self.edge_margin = edge_margin
@@ -35,8 +35,9 @@ class PinholeDistanceEstimator:
             raise ValueError(f"Некоректна рамка {tuple(box)}: x2 і y2 мають бути більшими за x1 і y1")
 
         camera = self.camera if frame_size is None else self.camera.scaled_to(*frame_size)
-        truncated_vertically = y1 <= self.edge_margin or y2 >= camera.height - self.edge_margin
-        truncated_horizontally = x1 <= self.edge_margin or x2 >= camera.width - self.edge_margin
+        margin_x, margin_y = camera.width * self.edge_margin, camera.height * self.edge_margin
+        truncated_vertically = y1 <= margin_y or y2 >= camera.height - margin_y
+        truncated_horizontally = x1 <= margin_x or x2 >= camera.width - margin_x
 
         candidates = []
         if size.height is not None:

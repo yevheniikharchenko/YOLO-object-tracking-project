@@ -77,6 +77,7 @@ def test_invalid_camera_config_fails_early(config):
         ObjectDistanceMeter(config, SIZES)
 
 
-def test_negative_edge_margin():
+@pytest.mark.parametrize("edge_margin", [-0.01, 0.5])
+def test_invalid_edge_margin(edge_margin):
     with pytest.raises(ValueError):
-        ObjectDistanceMeter(CAMERA_CONFIG, SIZES, edge_margin=-1)
+        ObjectDistanceMeter(CAMERA_CONFIG, SIZES, edge_margin=edge_margin)
