@@ -4,13 +4,14 @@ from ultralytics import YOLO
 import tkinter as tk
 import re
 import os
+import time
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 from ..visualization.visualizer import Visualizer, is_exit_requested, is_window_closed
 from ..output.async_video_writer import AsyncVideoWriter
 from .tracked_object import TrackedObject
-from ..output.table_writing import write_objects_to_excel
+from ..output.table_writing import build_tracking_tables, write_tables_to_excel
 from ..distance.meter import ObjectDistanceMeter
 from ..distance.pairs import PairSettings, compute_pair_distances, select_pairs_to_show
 
@@ -35,6 +36,7 @@ class ObjectTracker(ABC):
         self.distance_meter = distance_meter
         self.pair_settings = pair_settings
         self.pair_records = []
+        self.frame_times = None
         self.window_name = "<window_name>"
 
         root = tk.Tk()
@@ -76,11 +78,15 @@ class ObjectTracker(ABC):
             verbose=False
         )
 
+    def _build_tables(self):
+        return build_tracking_tables(self.objects, self.model.names,
+                                     include_distance=self.distance_meter is not None,
+                                     pair_records=self.pair_records if self.pair_settings is not None else None,
+                                     frame_times=self.frame_times)
+
     def _write_objects_to_excel(self):
         self._ensure_parent_dir(self.output_table_path)
-        write_objects_to_excel(self.output_table_path, self.objects, self.model.names,
-                               include_distance=self.distance_meter is not None,
-                               pair_records=self.pair_records if self.pair_settings is not None else None)
+        write_tables_to_excel(self.output_table_path, self._build_tables())
 
     def _process_predictions(self, frame: np.ndarray, frame_id: int, results, visualizer: Visualizer) -> list:
         curr_object_ids = []
@@ -129,8 +135,12 @@ class ObjectTracker(ABC):
             visualizer.draw_pair_distance(frame, centers[pair.id_a], centers[pair.id_b], label)
 
 class FrameSeriesObjectTracker(ObjectTracker):
-    def __init__(self, model_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, pair_settings: PairSettings | None = None):
+    def __init__(self, model_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, pair_settings: PairSettings | None = None, plot_dir: str | Path | None = None):
         super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter, pair_settings)
+
+        if plot_dir is not None and distance_meter is None:
+            raise ValueError("Для побудови графіків потрібно вказати distance_meter")
+        self.plot_dir = plot_dir
 
         self.tail_length = 50
         self.window_name = "Video tracking (Press Esc or Q to exit)"
@@ -151,6 +161,21 @@ class FrameSeriesObjectTracker(ObjectTracker):
     @abstractmethod
     def _get_open_error_message(self) -> str:
         pass
+
+    @abstractmethod
+    def _get_frame_time(self, frame_id: int, fps: float, start_time: float) -> float:
+        pass
+
+    def _get_measured_fps(self, fps: float) -> float:
+        return fps
+
+    def _save_plots(self, fps: float):
+        from ..output.plotting import PlotSettings, plot_tracking_tables, report_plots
+
+        settings = PlotSettings(self._get_measured_fps(fps), self.frame_times,
+                                self.pair_settings.max_distance if self.pair_settings is not None else None)
+        paths = plot_tracking_tables(self._build_tables(), self.plot_dir, settings)
+        report_plots(paths, self.plot_dir)
 
     def _draw_active_tails(self, frame: np.ndarray, curr_ids: list, visualizer: Visualizer):
         for obj_id in curr_ids:
@@ -184,6 +209,8 @@ class FrameSeriesObjectTracker(ObjectTracker):
             self._ensure_parent_dir(self.output_path)
             async_writer = AsyncVideoWriter(self.output_path, fps=fps)
 
+        self.frame_times = {}
+        start_time = time.monotonic()
         frame_id = -1
         while cap.isOpened():
             ret, frame = cap.read()
@@ -192,6 +219,7 @@ class FrameSeriesObjectTracker(ObjectTracker):
                 print(self.end_message)
                 break
             frame_id += 1
+            self.frame_times[frame_id] = self._get_frame_time(frame_id, fps, start_time)
 
             results = self._track(frame)
 
@@ -214,10 +242,12 @@ class FrameSeriesObjectTracker(ObjectTracker):
         cv2.destroyAllWindows()
         if self.enable_table_writing:
             self._write_objects_to_excel()
+        if self.plot_dir is not None:
+            self._save_plots(fps)
 
 class VideoObjectTracker(FrameSeriesObjectTracker):
-    def __init__(self, model_path: str | Path, video_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, pair_settings: PairSettings | None = None):
-        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter, pair_settings)
+    def __init__(self, model_path: str | Path, video_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, pair_settings: PairSettings | None = None, plot_dir: str | Path | None = None):
+        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter, pair_settings, plot_dir)
         self.video_path = video_path
         self.end_message = "Відео завершилось."
 
@@ -233,9 +263,12 @@ class VideoObjectTracker(FrameSeriesObjectTracker):
     def _get_open_error_message(self) -> str:
         return f"Помилка: Не вдалося відкрити відео за шляхом {self.video_path}"
 
+    def _get_frame_time(self, frame_id: int, fps: float, start_time: float) -> float:
+        return frame_id / fps if fps > 0 else float(frame_id)
+
 class StreamObjectTracker(FrameSeriesObjectTracker):
-    def __init__(self, model_path: str | Path, webcam_index: int = 0, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, pair_settings: PairSettings | None = None, frame_width: int = 640, frame_height: int = 480, fps: float = 30):
-        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter, pair_settings)
+    def __init__(self, model_path: str | Path, webcam_index: int = 0, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, pair_settings: PairSettings | None = None, plot_dir: str | Path | None = None, frame_width: int = 640, frame_height: int = 480, fps: float = 30):
+        super().__init__(model_path, output_path, output_table_path, enable_recording, enable_table_writing, object_classes, confidence_coef, distance_meter, pair_settings, plot_dir)
         self.webcam_index = webcam_index
         self.end_message = "Не вдалося отримати кадр з вебкамери."
         self.frame_width = frame_width
@@ -256,6 +289,15 @@ class StreamObjectTracker(FrameSeriesObjectTracker):
 
     def _get_open_error_message(self) -> str:
         return f"Помилка: Не вдалося отримати стрим за вебкамерою ID: {self.webcam_index}"
+
+    def _get_frame_time(self, frame_id: int, fps: float, start_time: float) -> float:
+        return time.monotonic() - start_time
+
+    def _get_measured_fps(self, fps: float) -> float:
+        if len(self.frame_times) < 2:
+            return fps
+        duration = max(self.frame_times.values()) - min(self.frame_times.values())
+        return (len(self.frame_times) - 1) / duration if duration > 0 else fps
 
 class ImageObjectTracker(ObjectTracker):
     def __init__(self, model_path: str | Path, image_path: str | Path, output_path: str | Path | None = None, output_table_path: str | Path | None = None, enable_recording: bool = False, enable_table_writing: bool = False, object_classes: list | None = None, confidence_coef: float | None = None, distance_meter: ObjectDistanceMeter | None = None, pair_settings: PairSettings | None = None):
