@@ -155,3 +155,15 @@ yolo-track stream --camera 1 --width 1280 --height 720 --record --output-dir rec
 - Зображення: `data/materials/single_image/result_<назва>.jpg` і `result_table_<назва>.xlsx`.
 - Відеофайл: `data/materials/local_video/<назва_відео>/result_<назва_відео>.mp4` і `result_table_<назва_відео>.xlsx`.
 - Вебкамера: `data/materials/stream_video/stream_<дата_час>/`.
+
+## Версії
+
+Поточна версія: 1.0.0. Перелік змін у кожній версії - у [CHANGELOG.md](CHANGELOG.md), архіви вихідного коду - на сторінці [Releases](https://github.com/yevheniikharchenko/YOLO-object-tracking-project/releases).
+
+Встановлену версію можна перевірити командою:
+
+```bash
+yolo-track --version
+```
+
+Після оновлення проєкту до нової версії повторно виконайте `pip install -e .`, інакше `yolo-track --version` показуватиме попередній номер.
